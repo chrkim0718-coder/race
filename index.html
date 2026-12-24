@@ -603,9 +603,11 @@
 
         const extraModels = {
             walkGlb: false,
+            walkStatus: 'loading',
             droneGlb: false,
             checked: false,
             walkEntity: null,
+            walkPrimitive: null,
             walkShadow: null,
             walkParts: [],
             droneEntity: null,
@@ -615,35 +617,74 @@
             walkSwing: 0,
         };
 
+        function loadGlbPrimitive(uri, onReady, onError) {
+            if (!window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') {
+                onError(new Error('no viewer'));
+                return;
+            }
+            const opts = {
+                url: uri,
+                modelMatrix: Cesium.Transforms.headingPitchRollToFixedFrame(
+                    Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h),
+                    new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, 0, 0)
+                ),
+                scale: 1.0,
+                show: false,
+                asynchronous: true,
+            };
+            try {
+                if (typeof Cesium.Model.fromGltfAsync === 'function') {
+                    Cesium.Model.fromGltfAsync(opts)
+                        .then((m) => {
+                            ws3d.viewer.scene.primitives.add(m);
+                            onReady(m);
+                        })
+                        .catch(onError);
+                } else if (typeof Cesium.Model.fromGltf === 'function') {
+                    const m = ws3d.viewer.scene.primitives.add(Cesium.Model.fromGltf(opts));
+                    if (m.readyPromise) {
+                        m.readyPromise.then(() => onReady(m)).catch((err) => {
+                            try { ws3d.viewer.scene.primitives.remove(m); } catch (_) {}
+                            onError(err);
+                        });
+                    } else {
+                        onReady(m);
+                    }
+                } else {
+                    onError(new Error('Cesium.Model loader unavailable'));
+                }
+            } catch (err) {
+                onError(err);
+            }
+        }
+
         function checkExternalModels() {
             if (extraModels.checked) return;
             extraModels.checked = true;
             if (window.ws3d && ws3d.viewer && ws3d.viewer.clock) {
                 ws3d.viewer.clock.shouldAnimate = true;
             }
-            fetch('./walker.glb', { method: 'HEAD' })
-                .then((r) => {
-                    if (r.ok && window.ws3d && ws3d.viewer) {
-                        extraModels.walkGlb = true;
-                        extraModels.walkEntity = ws3d.viewer.entities.add({
-                            position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + car.walkY), false),
-                            orientation: new Cesium.CallbackProperty(() => {
-                                const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + car.walkY);
-                                const hpr = new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, 0, 0);
-                                return Cesium.Transforms.headingPitchRollQuaternion(pos, hpr);
-                            }, false),
-                            model: {
-                                uri: './walker.glb',
-                                scale: 1.0,
-                                maximumScale: 1.0,
-                                runAnimations: true,
-                            },
-                            show: car.mode === 'walk',
-                        });
-                        updateEntityVisibility();
-                    }
-                })
-                .catch(() => {});
+            // Keep built-in 3rd-person character visible until walker.glb is ACTUALLY ready & compiled in Cesium
+            loadGlbPrimitive(
+                './walker.glb',
+                (m) => {
+                    extraModels.walkPrimitive = m;
+                    extraModels.walkGlb = true;
+                    extraModels.walkStatus = 'glb';
+                    try {
+                        if (m.activeAnimations && typeof m.activeAnimations.addAll === 'function') {
+                            m.activeAnimations.addAll({ loop: Cesium.ModelAnimationLoop.REPEAT });
+                        }
+                    } catch (_) {}
+                    updateEntityVisibility();
+                },
+                (err) => {
+                    console.warn('walker.glb failed in V-World Cesium, using built-in character:', err);
+                    extraModels.walkGlb = false;
+                    extraModels.walkStatus = 'fallback';
+                    updateEntityVisibility();
+                }
+            );
             fetch('./drone.glb', { method: 'HEAD' })
                 .then((r) => {
                     if (r.ok && window.ws3d && ws3d.viewer) {
@@ -901,12 +942,12 @@
 
         function updateEntityVisibility() {
             const isCar = car.mode === 'car';
-            const isWalk = car.mode === 'walk';
+            const isWalk = car.mode === 'walk' && !car.walkFpv;
             const isPlane = car.mode === 'plane';
             if (car.entity) car.entity.show = isCar;
             if (car.shadow) car.shadow.show = isCar;
             if (extraModels.walkShadow) extraModels.walkShadow.show = isWalk;
-            if (extraModels.walkEntity) extraModels.walkEntity.show = isWalk && extraModels.walkGlb;
+            if (extraModels.walkPrimitive) extraModels.walkPrimitive.show = isWalk && extraModels.walkGlb;
             extraModels.walkParts.forEach((p) => { p.show = isWalk && !extraModels.walkGlb; });
             if (extraModels.droneShadow) extraModels.droneShadow.show = isPlane;
             if (extraModels.droneEntity) extraModels.droneEntity.show = isPlane && extraModels.droneGlb;
@@ -918,7 +959,7 @@
                 if (car.entity) car.entity.show = false;
                 if (car.shadow) car.shadow.show = false;
                 if (extraModels.walkShadow) extraModels.walkShadow.show = false;
-                if (extraModels.walkEntity) extraModels.walkEntity.show = false;
+                if (extraModels.walkPrimitive) extraModels.walkPrimitive.show = false;
                 extraModels.walkParts.forEach((p) => { p.show = false; });
                 if (extraModels.droneShadow) extraModels.droneShadow.show = false;
                 if (extraModels.droneEntity) extraModels.droneEntity.show = false;
@@ -1226,8 +1267,9 @@
             btnModePlane.style.borderColor = target === 'plane' ? '#7dd3fc' : '';
 
             const isCar = (target === 'car');
+            const isWalkMode = (target === 'walk');
             btnType.style.display = isCar ? '' : 'none';
-            btnCam.style.display = isCar ? '' : 'none';
+            btnCam.style.display = (isCar || isWalkMode) ? '' : 'none';
             btnRot.style.display = isCar ? '' : 'none';
             btnReset.style.display = car.active ? '' : 'none';
             slidersEl.style.display = isCar ? 'grid' : 'none';
@@ -1235,18 +1277,20 @@
             updateTouchButtonLabels();
 
             if (target === 'car') {
+                btnCam.textContent = `시점: ${CAM_PRESETS[car.camMode].name} (V)`;
                 car.h = sampleGround(car.lon, car.lat);
                 if (prevMode !== 'car') { car.dist = 16; car.pitchDeg = -22; }
                 hintEl.textContent = 'W/↑ 가속 · S/↓ 브레이크/후진 · A/D·←/→ 조향 · Shift 부스트 · Space 급정지 · C 차종 · V 시점';
             } else if (target === 'walk') {
                 car.h = sampleGround(car.lon, car.lat);
                 car.dist = 5.5;
-                car.pitchDeg = -14;
+                car.pitchDeg = car.walkFpv ? -4 : -14;
+                btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
                 rngDist.value = Math.round(car.dist);
                 rngPitch.value = Math.round(car.pitchDeg);
                 valDist.textContent = `${Math.round(car.dist)}m`;
                 valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
-                hintEl.textContent = 'W/↑·S/↓ 걷기 · A/D·←/→ 회전 · Shift 달리기 · Space 점프';
+                hintEl.textContent = 'W/↑·S/↓ 걷기 · A/D·←/→ 회전 · Shift 달리기 · Space 점프 · V 1인칭/3인칭';
             } else if (target === 'plane') {
                 const g = sampleGround(car.lon, car.lat);
                 car.h = isFinite(g) ? g : car.h;
@@ -1272,6 +1316,16 @@
         }
 
         function cycleCam() {
+            if (car.mode === 'walk') {
+                car.walkFpv = !car.walkFpv;
+                car.camYawOffset = 0;
+                car.pitchDeg = car.walkFpv ? -4 : -14;
+                rngPitch.value = Math.round(car.pitchDeg);
+                valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
+                btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
+                updateEntityVisibility();
+                return;
+            }
             car.camMode = (car.camMode + 1) % CAM_PRESETS.length;
             car.camYawOffset = 0;
             const p = CAM_PRESETS[car.camMode];
@@ -1873,22 +1927,39 @@
                     }
                     sfx.update('walk', 0);
 
+                    if (extraModels.walkGlb && extraModels.walkPrimitive) {
+                        extraModels.walkPrimitive.modelMatrix = Cesium.Transforms.headingPitchRollToFixedFrame(
+                            Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + car.walkY),
+                            new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, 0, 0)
+                        );
+                    }
+
                     const camHeading = car.heading + car.camYawOffset;
-                    const s = Math.sin(camHeading), c = Math.cos(camHeading);
-                    const pitchRad = Cesium.Math.toRadians(Math.min(20, Math.max(-85, car.pitchDeg)));
-                    const followDist = Math.max(2.8, Math.min(18, car.dist));
-                    const horiz = followDist * Math.cos(pitchRad);
-                    const vert = Math.max(1.2, followDist * Math.sin(-pitchRad) + 1.2);
-                    const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
-                    const cLat = car.lat - (c * horiz) / M_PER_DEG_LAT;
-                    const cAlt = Math.max(car.h + car.walkY + vert, sampleGround(cLon, cLat) + 1.2);
-                    cam.setView({
-                        destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
-                        orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
-                    });
+                    if (car.walkFpv) {
+                        const bob = (car.walkY <= 0.01 && Math.abs(fwd) > 0.08) ? Math.sin(car.walkBob) * (running ? 0.08 : 0.04) : 0;
+                        const eyeAlt = car.h + car.walkY + 1.65 + bob;
+                        const pitchRad = Cesium.Math.toRadians(Math.min(45, Math.max(-55, car.pitchDeg)));
+                        cam.setView({
+                            destination: Cesium.Cartesian3.fromDegrees(car.lon, car.lat, eyeAlt),
+                            orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
+                        });
+                    } else {
+                        const s = Math.sin(camHeading), c = Math.cos(camHeading);
+                        const pitchRad = Cesium.Math.toRadians(Math.min(20, Math.max(-85, car.pitchDeg)));
+                        const followDist = Math.max(2.8, Math.min(18, car.dist));
+                        const horiz = followDist * Math.cos(pitchRad);
+                        const vert = Math.max(1.2, followDist * Math.sin(-pitchRad) + 1.2);
+                        const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
+                        const cLat = car.lat - (c * horiz) / M_PER_DEG_LAT;
+                        const cAlt = Math.max(car.h + car.walkY + vert, sampleGround(cLon, cLat) + 1.2);
+                        cam.setView({
+                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
+                            orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
+                        });
+                    }
 
                     const kmh = Math.abs(fwd * moveSpeed * 3.6).toFixed(1);
-                    statusEl.textContent = `🚶 ${running ? '달리기' : '걷기'} · ${kmh} km/h · 방향 ${compassLabel(car.heading)}${car.walkY > 0.05 ? ' · 점프' : ''}`;
+                    statusEl.textContent = `🚶 ${running ? '달리기' : '걷기'} (${car.walkFpv ? '1인칭' : '3인칭'}) · ${kmh} km/h · 방향 ${compassLabel(car.heading)}${car.walkY > 0.05 ? ' · 점프' : ''}`;
                 } else if (car.mode === 'plane') {
                     // Right buttons: touchAccel = 상승, touchBrake = 하강
                     const boost = keys['ShiftLeft'] || keys['ShiftRight'];
