@@ -214,6 +214,89 @@
             color: #94a3b8;
             text-align: center;
         }
+
+        #touchControls {
+            display: none;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9998;
+        }
+
+        #joyBase {
+            position: fixed;
+            left: 20px;
+            bottom: 98px;
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, .45);
+            border: 2px solid rgba(255, 255, 255, .28);
+            backdrop-filter: blur(8px);
+            pointer-events: auto;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #joyKnob {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(248, 250, 252, .85);
+            border: 2px solid rgba(59, 130, 246, .9);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+            pointer-events: none;
+            transform: translate(0px, 0px);
+        }
+
+        #pedalGroup {
+            position: fixed;
+            right: 20px;
+            bottom: 98px;
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            pointer-events: auto;
+        }
+
+        .pedal-btn {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            border-radius: 14px;
+            font-weight: 700;
+            font-size: 13px;
+            color: #f8fafc;
+            border: 2px solid rgba(255, 255, 255, .28);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.06s ease, filter 0.06s ease;
+        }
+
+        .pedal-btn.active {
+            transform: scale(0.94);
+            filter: brightness(1.25);
+        }
+
+        .pedal-brake {
+            width: 62px;
+            height: 76px;
+            background: rgba(220, 38, 38, .62);
+            border-color: rgba(252, 165, 165, .6);
+        }
+
+        .pedal-gas {
+            width: 72px;
+            height: 110px;
+            background: rgba(22, 163, 74, .65);
+            border-color: rgba(134, 239, 172, .6);
+        }
     </style>
     <script
         src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=6CB44A36-D6B0-307F-9C4E-362D34591A0D&domain=https://race.chatgpts.kr"></script>
@@ -258,7 +341,9 @@
                     </div>
                 </div>
                 <div class="btns">
-                    <button id="btnCar" onclick="toggleCar()" style="background:#2563eb;border-color:#60a5fa;">🚗 주행 시작 (B)</button>
+                    <button id="btnModeCar" onclick="setMode('car')">🚗 차량</button>
+                    <button id="btnModeWalk" onclick="setMode('walk')">🚶 걷기</button>
+                    <button id="btnModePlane" onclick="setMode('plane')">✈️ 비행기</button>
                     <button id="btnType" onclick="cycleCarType()" style="display:none;">차종: 세단 (C)</button>
                     <button id="btnCam" onclick="cycleCam()" style="display:none;">시점: 3인칭 (V)</button>
                     <button id="btnRot" onclick="rotateModelOffset()" style="display:none;">모델 방향 ↻90°</button>
@@ -281,11 +366,18 @@
             </div>
         </div>
     </div>
+    <div id="touchControls">
+        <div id="joyBase"><div id="joyKnob"></div></div>
+        <div id="pedalGroup">
+            <button id="btnBrake" class="pedal-btn pedal-brake" type="button">브레이크</button>
+            <button id="btnGas" class="pedal-btn pedal-gas" type="button">가속</button>
+        </div>
+    </div>
     <div id="status">브이월드 3D 지도 로딩 중...</div>
     <script>
-        const CENTER = { lon: 127.0782, lat: 37.6527 };
+        const CENTER = { lon: 126.9769, lat: 37.5720 };
         const VW_KEY = '6CB44A36-D6B0-307F-9C4E-362D34591A0D';
-        let currentPlace = { name: '중계은행사거리', lon: CENTER.lon, lat: CENTER.lat - 0.00025 };
+        let currentPlace = { name: '광화문·세종대로', lon: CENTER.lon, lat: CENTER.lat };
         const statusEl = document.getElementById('status');
         const hintEl = document.getElementById('hint');
         const panelTitle = document.getElementById('panelTitle');
@@ -295,7 +387,12 @@
         const searchResults = document.getElementById('searchResults');
         const presetMenu = document.getElementById('presetMenu');
         const btnPresets = document.getElementById('btnPresets');
-        const btnCar = document.getElementById('btnCar');
+        const btnModeCar = document.getElementById('btnModeCar');
+        const btnModeWalk = document.getElementById('btnModeWalk');
+        const btnModePlane = document.getElementById('btnModePlane');
+        const touchControlsEl = document.getElementById('touchControls');
+        const btnGasEl = document.getElementById('btnGas');
+        const btnBrakeEl = document.getElementById('btnBrake');
 
         const LANDMARKS = {
             gwanghwamun: { name: '광화문·세종대로', lon: 126.9769, lat: 37.5720, headingDeg: 180 },
@@ -337,12 +434,17 @@
 
         const car = {
             active: false,
+            mode: 'free', // 'free' | 'car' | 'walk' | 'plane'
             lon: CENTER.lon,
-            lat: CENTER.lat - 0.00025,
-            h: 31,
-            heading: 0,
+            lat: CENTER.lat,
+            h: 35,
+            heading: Math.PI,
             speed: 0,
             roll: 0,
+            walkY: 0,
+            walkVy: 0,
+            walkBob: 0,
+            planeAlt: 110,
             typeIdx: 0,
             camMode: 0,
             dist: 16,
@@ -674,27 +776,89 @@
             }
         });
 
-        function toggleCar() {
+        function updateTouchButtonLabels() {
+            if (car.mode === 'walk') {
+                btnBrakeEl.textContent = '점프';
+                btnBrakeEl.style.background = 'rgba(245, 158, 11, .70)';
+                btnBrakeEl.style.borderColor = 'rgba(253, 230, 138, .65)';
+                btnGasEl.textContent = '달리기';
+                btnGasEl.style.background = 'rgba(37, 99, 235, .72)';
+                btnGasEl.style.borderColor = 'rgba(147, 197, 253, .65)';
+            } else if (car.mode === 'plane') {
+                btnBrakeEl.textContent = '하강';
+                btnBrakeEl.style.background = 'rgba(99, 102, 241, .70)';
+                btnBrakeEl.style.borderColor = 'rgba(199, 210, 254, .65)';
+                btnGasEl.textContent = '상승';
+                btnGasEl.style.background = 'rgba(14, 165, 233, .72)';
+                btnGasEl.style.borderColor = 'rgba(186, 230, 253, .65)';
+            } else {
+                btnBrakeEl.textContent = '브레이크';
+                btnBrakeEl.style.background = 'rgba(220, 38, 38, .62)';
+                btnBrakeEl.style.borderColor = 'rgba(252, 165, 165, .6)';
+                btnGasEl.textContent = '가속';
+                btnGasEl.style.background = 'rgba(22, 163, 74, .65)';
+                btnGasEl.style.borderColor = 'rgba(134, 239, 172, .6)';
+            }
+        }
+
+        function setMode(newMode) {
             if (!window.ws3d || !ws3d.viewer) return;
             initCarEntity();
-            car.active = !car.active;
-            setCarVisible(car.active);
+            const target = (car.mode === newMode) ? 'free' : newMode;
+            const prevMode = car.mode;
+            car.mode = target;
+            car.active = (target !== 'free');
+            car.speed = 0;
+            car.roll = 0;
+            car.walkY = 0;
+            car.walkVy = 0;
+            car.camYawOffset = 0;
+
             setFreeControls(!car.active);
-            btnCar.textContent = car.active ? '✈️ 자유 비행 (B)' : '🚗 주행 시작 (B)';
-            btnCar.style.background = car.active ? '#dc2626' : '#2563eb';
-            const show = car.active ? '' : 'none';
-            btnType.style.display = show;
-            btnCam.style.display = show;
-            btnRot.style.display = show;
-            btnReset.style.display = show;
-            slidersEl.style.display = car.active ? 'grid' : 'none';
-            if (car.active) {
+            setCarVisible(target === 'car');
+            touchControlsEl.style.display = car.active ? 'block' : 'none';
+
+            btnModeCar.style.background = target === 'car' ? '#2563eb' : '';
+            btnModeCar.style.borderColor = target === 'car' ? '#93c5fd' : '';
+            btnModeWalk.style.background = target === 'walk' ? '#16a34a' : '';
+            btnModeWalk.style.borderColor = target === 'walk' ? '#86efac' : '';
+            btnModePlane.style.background = target === 'plane' ? '#0284c7' : '';
+            btnModePlane.style.borderColor = target === 'plane' ? '#7dd3fc' : '';
+
+            const isCar = (target === 'car');
+            btnType.style.display = isCar ? '' : 'none';
+            btnCam.style.display = isCar ? '' : 'none';
+            btnRot.style.display = isCar ? '' : 'none';
+            btnReset.style.display = car.active ? '' : 'none';
+            slidersEl.style.display = isCar ? 'grid' : 'none';
+
+            updateTouchButtonLabels();
+
+            if (target === 'car') {
                 car.h = sampleGround(car.lon, car.lat);
-                hintEl.textContent = 'W/↑: 가속 · S/↓: 후진 · A/D: 조향 · 우클릭 드래그: 카메라 각도 · 휠: 줌 · Shift: 부스트 · C: 차종 · V: 시점 · B: 자유 비행';
+                if (prevMode !== 'car') car.pitchDeg = -22;
+                hintEl.textContent = 'W/↑: 가속 · S/↓: 브레이크/후진 · A/D: 조향 · 우클릭: 시점 · Shift: 부스트 · C: 차종 · V: 시점 · B: 모드 전환';
+            } else if (target === 'walk') {
+                car.h = sampleGround(car.lon, car.lat);
+                car.pitchDeg = -4;
+                hintEl.textContent = 'W/S: 걷기 · A/D: 회전 · Shift/달리기: 전력질주 · Space/점프: 점프 · 우클릭: 둘러보기 · B: 모드 전환';
+            } else if (target === 'plane') {
+                const g = sampleGround(car.lon, car.lat);
+                car.h = isFinite(g) ? g : car.h;
+                car.planeAlt = Math.max(car.h + 75, prevMode === 'plane' ? car.planeAlt : car.h + 75);
+                car.pitchDeg = -18;
+                hintEl.textContent = 'W/S·조이스틱: 비행 · A/D: 선회 · E/상승 · Q/하강 · Shift: 고속 · 우클릭: 시점 · B: 모드 전환';
             } else {
-                hintEl.textContent = '드래그: 이동 · 휠: 줌 · WASD/방향키: 비행 · Q/E: 고도 · B: 자동차 주행 시작';
-                statusEl.textContent = `자유 비행 모드 · ${currentPlace.name} (${car.lon.toFixed(4)}, ${car.lat.toFixed(4)})`;
+                hintEl.textContent = '드래그: 이동 · 휠: 줌 · 차량/걷기/비행기 버튼을 눌러 시작하세요 · B: 모드 전환';
+                statusEl.textContent = `자유 시점 · ${currentPlace.name} (${car.lon.toFixed(4)}, ${car.lat.toFixed(4)})`;
             }
+        }
+
+        function toggleCar() {
+            if (!car.active) setMode('car');
+            else if (car.mode === 'car') setMode('walk');
+            else if (car.mode === 'walk') setMode('plane');
+            else setMode('free');
         }
 
         function cycleCam() {
@@ -790,26 +954,105 @@
             return dirs[Math.round(deg / 45) % 8];
         }
 
+        let touchSteer = 0;
+        let touchFwd = 0;
+        let touchAccel = false;
+        let touchBrake = false;
+        (function setupTouchControls() {
+            const joyBase = document.getElementById('joyBase');
+            const joyKnob = document.getElementById('joyKnob');
+            const btnGas = document.getElementById('btnGas');
+            const btnBrake = document.getElementById('btnBrake');
+            const maxR = 34;
+            let joyPointerId = null;
+
+            function resetJoy() {
+                joyPointerId = null;
+                touchSteer = 0;
+                touchFwd = 0;
+                joyKnob.style.transform = 'translate(0px, 0px)';
+            }
+
+            function updateJoy(clientX, clientY) {
+                const rect = joyBase.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                let dx = clientX - cx;
+                let dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                touchSteer = Math.max(-1, Math.min(1, dx / maxR));
+                touchFwd = Math.max(-1, Math.min(1, -dy / maxR));
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            }
+
+            joyBase.addEventListener('pointerdown', (e) => {
+                if (joyPointerId !== null) return;
+                joyPointerId = e.pointerId;
+                joyBase.setPointerCapture(e.pointerId);
+                updateJoy(e.clientX, e.clientY);
+                e.preventDefault();
+            });
+            joyBase.addEventListener('pointermove', (e) => {
+                if (e.pointerId !== joyPointerId) return;
+                updateJoy(e.clientX, e.clientY);
+                e.preventDefault();
+            });
+            joyBase.addEventListener('pointerup', (e) => {
+                if (e.pointerId === joyPointerId) resetJoy();
+            });
+            joyBase.addEventListener('pointercancel', (e) => {
+                if (e.pointerId === joyPointerId) resetJoy();
+            });
+
+            function bindPedal(btn, setter) {
+                const activeIds = new Set();
+                const sync = () => {
+                    const on = activeIds.size > 0;
+                    setter(on);
+                    btn.classList.toggle('active', on);
+                };
+                btn.addEventListener('pointerdown', (e) => {
+                    activeIds.add(e.pointerId);
+                    btn.setPointerCapture(e.pointerId);
+                    sync();
+                    e.preventDefault();
+                });
+                const release = (e) => {
+                    activeIds.delete(e.pointerId);
+                    sync();
+                };
+                btn.addEventListener('pointerup', release);
+                btn.addEventListener('pointercancel', release);
+            }
+            bindPedal(btnGas, (v) => { touchAccel = v; });
+            bindPedal(btnBrake, (v) => { touchBrake = v; });
+        })();
+
         let lastT = performance.now();
         function tick(now) {
             const dt = Math.min((now - lastT) / 1000, 0.08);
             lastT = now;
             if (window.ws3d && ws3d.viewer) {
                 const cam = ws3d.viewer.camera;
-                if (car.active) {
+                if (car.mode === 'car') {
                     const boost = keys['ShiftLeft'] || keys['ShiftRight'];
                     const maxFwd = boost ? 75.0 : 36.0;
                     const accel = boost ? 52.0 : 28.0;
-                    if (keys['KeyW'] || keys['ArrowUp']) car.speed = Math.min(maxFwd, car.speed + accel * dt);
-                    else if (keys['KeyS'] || keys['ArrowDown']) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
+                    if (keys['KeyW'] || keys['ArrowUp'] || touchAccel) car.speed = Math.min(maxFwd, car.speed + accel * dt);
+                    else if (keys['KeyS'] || keys['ArrowDown'] || touchBrake) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
                     else car.speed *= Math.pow(0.45, dt);
 
                     if (keys['Space']) car.speed *= Math.pow(0.02, dt);
 
-                    let steer = 0;
+                    let steer = touchSteer;
                     if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
                     if (keys['KeyD'] || keys['ArrowRight']) steer += 1;
-                    const turnRate = 1.65 * Math.min(1, Math.abs(car.speed) / 3.2 + (steer && Math.abs(car.speed) < 0.25 ? 0.25 : 0));
+                    steer = Math.max(-1, Math.min(1, steer));
+                    const turnRate = 1.65 * Math.min(1, Math.abs(car.speed) / 3.2 + (Math.abs(steer) > 0.05 && Math.abs(car.speed) < 0.25 ? 0.25 : 0));
                     car.heading += steer * turnRate * dt * (car.speed < -0.2 ? -1 : 1);
 
                     const targetRoll = -steer * Math.min(1, Math.abs(car.speed) / 14) * 0.06;
@@ -848,6 +1091,94 @@
 
                     const kmh = Math.abs(car.speed * 3.6).toFixed(1);
                     statusEl.textContent = `🚗 ${CAR_TYPES[car.typeIdx].name} · ${kmh} km/h · 방향 ${compassLabel(car.heading)} · 거리 ${Math.round(car.dist)}m · 각도 ${Math.round(car.pitchDeg)}°`;
+                } else if (car.mode === 'walk') {
+                    // Right buttons: touchAccel = 달리기, touchBrake = 점프
+                    const running = keys['ShiftLeft'] || keys['ShiftRight'] || touchAccel;
+                    let fwd = touchFwd;
+                    if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+                    if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+                    if (touchAccel && Math.abs(fwd) < 0.1) fwd = 1;
+                    fwd = Math.max(-1, Math.min(1, fwd));
+
+                    let turn = touchSteer;
+                    if (keys['KeyA'] || keys['ArrowLeft']) turn -= 1;
+                    if (keys['KeyD'] || keys['ArrowRight']) turn += 1;
+                    turn = Math.max(-1, Math.min(1, turn));
+                    car.heading += turn * 1.9 * dt;
+
+                    const moveSpeed = running ? 7.5 : 2.6;
+                    const dist = fwd * moveSpeed * dt;
+                    car.lon += (Math.sin(car.heading) * dist) / M_PER_DEG_LON;
+                    car.lat += (Math.cos(car.heading) * dist) / M_PER_DEG_LAT;
+
+                    const ground = sampleGround(car.lon, car.lat);
+                    car.h += (ground - car.h) * Math.min(1, dt * 12);
+
+                    const wantJump = keys['Space'] || touchBrake;
+                    if (wantJump && car.walkY <= 0.01 && car.walkVy <= 0) {
+                        car.walkVy = 7.8;
+                    }
+                    if (car.walkY > 0 || car.walkVy > 0) {
+                        car.walkVy -= 18.0 * dt;
+                        car.walkY += car.walkVy * dt;
+                        if (car.walkY <= 0) {
+                            car.walkY = 0;
+                            car.walkVy = 0;
+                        }
+                    }
+
+                    if (Math.abs(fwd) > 0.08 && car.walkY <= 0.01) {
+                        car.walkBob += dt * (running ? 14 : 9);
+                    }
+                    const bob = (car.walkY <= 0.01 && Math.abs(fwd) > 0.08) ? Math.sin(car.walkBob) * (running ? 0.09 : 0.045) : 0;
+
+                    const camHeading = car.heading + car.camYawOffset;
+                    const eyeAlt = car.h + 1.85 + car.walkY + bob;
+                    cam.setView({
+                        destination: Cesium.Cartesian3.fromDegrees(car.lon, car.lat, eyeAlt),
+                        orientation: { heading: camHeading, pitch: Cesium.Math.toRadians(Math.min(25, Math.max(-45, car.pitchDeg))), roll: 0 },
+                    });
+
+                    const kmh = Math.abs(fwd * moveSpeed * 3.6).toFixed(1);
+                    statusEl.textContent = `🚶 ${running ? '달리기' : '걷기'} · ${kmh} km/h · 방향 ${compassLabel(car.heading)}${car.walkY > 0.05 ? ' · 점프' : ''}`;
+                } else if (car.mode === 'plane') {
+                    // Right buttons: touchAccel = 상승, touchBrake = 하강
+                    const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+                    let fwd = touchFwd;
+                    if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+                    if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+                    if (Math.abs(fwd) < 0.05 && !touchAccel && !touchBrake) fwd = 0.35;
+                    fwd = Math.max(-1, Math.min(1, fwd));
+
+                    let turn = touchSteer;
+                    if (keys['KeyA'] || keys['ArrowLeft']) turn -= 1;
+                    if (keys['KeyD'] || keys['ArrowRight']) turn += 1;
+                    turn = Math.max(-1, Math.min(1, turn));
+                    car.heading += turn * 1.45 * dt;
+
+                    const flySpeed = boost ? 140.0 : 58.0;
+                    const dist = fwd * flySpeed * dt;
+                    car.lon += (Math.sin(car.heading) * dist) / M_PER_DEG_LON;
+                    car.lat += (Math.cos(car.heading) * dist) / M_PER_DEG_LAT;
+
+                    const climbSpeed = boost ? 52.0 : 28.0;
+                    if (keys['KeyE'] || touchAccel) car.planeAlt += climbSpeed * dt;
+                    if (keys['KeyQ'] || touchBrake) car.planeAlt -= climbSpeed * dt;
+
+                    const ground = sampleGround(car.lon, car.lat);
+                    car.h = isFinite(ground) ? ground : car.h;
+                    car.planeAlt = Math.max(car.h + 12, Math.min(2500, car.planeAlt));
+
+                    const camHeading = car.heading + car.camYawOffset;
+                    const bankRoll = -turn * 0.16;
+                    cam.setView({
+                        destination: Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt),
+                        orientation: { heading: camHeading, pitch: Cesium.Math.toRadians(car.pitchDeg), roll: bankRoll },
+                    });
+
+                    const agl = Math.max(0, Math.round(car.planeAlt - car.h));
+                    const kmh = Math.abs(fwd * flySpeed * 3.6).toFixed(0);
+                    statusEl.textContent = `✈️ 비행기 · ${kmh} km/h · 고도 ${agl}m · 방향 ${compassLabel(car.heading)}`;
                 } else {
                     const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 140 : 45) * dt;
                     if (keys['KeyW'] || keys['ArrowUp']) cam.moveForward(speed);
@@ -867,8 +1198,8 @@
                 return;
             }
             const initCam = new vw.CameraPosition(
-                new vw.CoordZ(CENTER.lon, CENTER.lat - 0.0028, 320),
-                new vw.Direction(0, -42, 0)
+                new vw.CoordZ(CENTER.lon, CENTER.lat + 0.0028, 280),
+                new vw.Direction(180, -38, 0)
             );
             let started = false;
             const onReady = () => {
