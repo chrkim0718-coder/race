@@ -274,9 +274,46 @@
             border: 2px solid rgba(255, 255, 255, .28);
             backdrop-filter: blur(8px);
             display: flex;
+            flex-direction: column;
+            gap: 4px;
             align-items: center;
             justify-content: center;
             transition: transform 0.06s ease, filter 0.06s ease;
+        }
+
+        .key-cap {
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 3px 6px;
+            border-radius: 5px;
+            background: rgba(15, 23, 42, .65);
+            border: 1px solid rgba(255, 255, 255, .38);
+            color: #e2e8f0;
+            letter-spacing: 0.2px;
+        }
+
+        .joy-hint {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, .72);
+            border: 1px solid rgba(255, 255, 255, .25);
+            color: #e2e8f0;
+            pointer-events: none;
+        }
+
+        @media (pointer: coarse) {
+            .key-cap,
+            .joy-hint {
+                display: none;
+            }
         }
 
         .pedal-btn.active {
@@ -306,9 +343,12 @@
     <div id="vmap"></div>
     <div id="hud">
         <div class="panel">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div class="title" id="panelTitle">코리아 3D 드라이브</div>
-                <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <button id="btnSound" onclick="toggleSound()" style="padding:3px 8px;font-size:11px;">🔊 소리</button>
+                    <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
+                </div>
             </div>
             <div id="panelBody">
                 <div class="sub" id="hint">장소 검색 또는 주요 명소를 골라 바로 달려 보세요 · B: 주행 전환</div>
@@ -367,10 +407,13 @@
         </div>
     </div>
     <div id="touchControls">
-        <div id="joyBase"><div id="joyKnob"></div></div>
+        <div id="joyBase">
+            <div id="joyKnob"></div>
+            <div id="joyHint" class="joy-hint">A/D · ←/→ 조향</div>
+        </div>
         <div id="pedalGroup">
-            <button id="btnBrake" class="pedal-btn pedal-brake" type="button">브레이크</button>
-            <button id="btnGas" class="pedal-btn pedal-gas" type="button">가속</button>
+            <button id="btnBrake" class="pedal-btn pedal-brake" type="button"><span>브레이크</span><span class="key-cap">S / ↓</span></button>
+            <button id="btnGas" class="pedal-btn pedal-gas" type="button"><span>가속</span><span class="key-cap">W / ↑</span></button>
         </div>
     </div>
     <div id="status">브이월드 3D 지도 로딩 중...</div>
@@ -777,33 +820,41 @@
         });
 
         function updateTouchButtonLabels() {
+            const joyHintEl = document.getElementById('joyHint');
             if (car.mode === 'walk') {
-                btnBrakeEl.textContent = '점프';
+                btnBrakeEl.innerHTML = '<span>점프</span><span class="key-cap">Space</span>';
                 btnBrakeEl.style.background = 'rgba(245, 158, 11, .70)';
                 btnBrakeEl.style.borderColor = 'rgba(253, 230, 138, .65)';
-                btnGasEl.textContent = '달리기';
+                btnGasEl.innerHTML = '<span>달리기</span><span class="key-cap">Shift</span>';
                 btnGasEl.style.background = 'rgba(37, 99, 235, .72)';
                 btnGasEl.style.borderColor = 'rgba(147, 197, 253, .65)';
+                if (joyHintEl) joyHintEl.textContent = 'W/S 이동 · A/D 회전';
             } else if (car.mode === 'plane') {
-                btnBrakeEl.textContent = '하강';
+                btnBrakeEl.innerHTML = '<span>하강</span><span class="key-cap">Q</span>';
                 btnBrakeEl.style.background = 'rgba(99, 102, 241, .70)';
                 btnBrakeEl.style.borderColor = 'rgba(199, 210, 254, .65)';
-                btnGasEl.textContent = '상승';
+                btnGasEl.innerHTML = '<span>상승</span><span class="key-cap">E</span>';
                 btnGasEl.style.background = 'rgba(14, 165, 233, .72)';
                 btnGasEl.style.borderColor = 'rgba(186, 230, 253, .65)';
+                if (joyHintEl) joyHintEl.textContent = 'W/S 비행 · A/D 선회';
             } else {
-                btnBrakeEl.textContent = '브레이크';
+                btnBrakeEl.innerHTML = '<span>브레이크</span><span class="key-cap">S / ↓</span>';
                 btnBrakeEl.style.background = 'rgba(220, 38, 38, .62)';
                 btnBrakeEl.style.borderColor = 'rgba(252, 165, 165, .6)';
-                btnGasEl.textContent = '가속';
+                btnGasEl.innerHTML = '<span>가속</span><span class="key-cap">W / ↑</span>';
                 btnGasEl.style.background = 'rgba(22, 163, 74, .65)';
                 btnGasEl.style.borderColor = 'rgba(134, 239, 172, .6)';
+                if (joyHintEl) joyHintEl.textContent = 'A/D · ←/→ 조향';
             }
         }
 
         function setMode(newMode) {
             if (!window.ws3d || !ws3d.viewer) return;
             initCarEntity();
+            if (typeof sfx !== 'undefined') {
+                sfx.init();
+                sfx.playClick();
+            }
             const target = (car.mode === newMode) ? 'free' : newMode;
             const prevMode = car.mode;
             car.mode = target;
@@ -837,17 +888,17 @@
             if (target === 'car') {
                 car.h = sampleGround(car.lon, car.lat);
                 if (prevMode !== 'car') car.pitchDeg = -22;
-                hintEl.textContent = 'W/↑: 가속 · S/↓: 브레이크/후진 · A/D: 조향 · 우클릭: 시점 · Shift: 부스트 · C: 차종 · V: 시점 · B: 모드 전환';
+                hintEl.textContent = 'W/↑ 가속 · S/↓ 브레이크/후진 · A/D·←/→ 조향 · Shift 부스트 · Space 급정지 · C 차종 · V 시점';
             } else if (target === 'walk') {
                 car.h = sampleGround(car.lon, car.lat);
                 car.pitchDeg = -4;
-                hintEl.textContent = 'W/S: 걷기 · A/D: 회전 · Shift/달리기: 전력질주 · Space/점프: 점프 · 우클릭: 둘러보기 · B: 모드 전환';
+                hintEl.textContent = 'W/↑·S/↓ 걷기 · A/D·←/→ 회전 · Shift 달리기 · Space 점프';
             } else if (target === 'plane') {
                 const g = sampleGround(car.lon, car.lat);
                 car.h = isFinite(g) ? g : car.h;
                 car.planeAlt = Math.max(car.h + 75, prevMode === 'plane' ? car.planeAlt : car.h + 75);
                 car.pitchDeg = -18;
-                hintEl.textContent = 'W/S·조이스틱: 비행 · A/D: 선회 · E/상승 · Q/하강 · Shift: 고속 · 우클릭: 시점 · B: 모드 전환';
+                hintEl.textContent = 'W/↑·S/↓ 비행 · A/D·←/→ 선회 · E 상승 · Q 하강 · Shift 고속';
             } else {
                 hintEl.textContent = '드래그: 이동 · 휠: 줌 · 차량/걷기/비행기 버튼을 눌러 시작하세요 · B: 모드 전환';
                 statusEl.textContent = `자유 시점 · ${currentPlace.name} (${car.lon.toFixed(4)}, ${car.lat.toFixed(4)})`;
@@ -1032,6 +1083,244 @@
             bindPedal(btnBrake, (v) => { touchBrake = v; });
         })();
 
+        const btnSoundEl = document.getElementById('btnSound');
+        const sfx = (() => {
+            let ctx = null;
+            let master = null;
+            let engineOsc = null, engineSub = null, engineFilter = null, engineGain = null;
+            let brakeGain = null, brakeFilter = null, squealOsc = null, squealGain = null;
+            let windGain = null, windFilter = null;
+            let planeOsc = null, planeGain = null;
+            let muted = false;
+            let initialized = false;
+            let lastStepPhase = 0;
+
+            function makeNoiseBuffer(ac) {
+                const len = ac.sampleRate * 2;
+                const buf = ac.createBuffer(1, len, ac.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                return buf;
+            }
+
+            function init() {
+                if (initialized) {
+                    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+                    return;
+                }
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                ctx = new AC();
+                master = ctx.createGain();
+                master.gain.value = muted ? 0 : 0.35;
+                master.connect(ctx.destination);
+
+                // Car engine (sawtooth + sub triangle through lowpass)
+                engineFilter = ctx.createBiquadFilter();
+                engineFilter.type = 'lowpass';
+                engineFilter.frequency.value = 180;
+                engineGain = ctx.createGain();
+                engineGain.gain.value = 0;
+                engineOsc = ctx.createOscillator();
+                engineOsc.type = 'sawtooth';
+                engineOsc.frequency.value = 55;
+                engineSub = ctx.createOscillator();
+                engineSub.type = 'triangle';
+                engineSub.frequency.value = 27.5;
+                engineOsc.connect(engineFilter);
+                engineSub.connect(engineFilter);
+                engineFilter.connect(engineGain);
+                engineGain.connect(master);
+                engineOsc.start();
+                engineSub.start();
+
+                const noiseBuf = makeNoiseBuffer(ctx);
+
+                // Brake friction noise + subtle tire squeal
+                const brakeSrc = ctx.createBufferSource();
+                brakeSrc.buffer = noiseBuf;
+                brakeSrc.loop = true;
+                brakeFilter = ctx.createBiquadFilter();
+                brakeFilter.type = 'bandpass';
+                brakeFilter.frequency.value = 1400;
+                brakeFilter.Q.value = 1.6;
+                brakeGain = ctx.createGain();
+                brakeGain.gain.value = 0;
+                brakeSrc.connect(brakeFilter);
+                brakeFilter.connect(brakeGain);
+                brakeGain.connect(master);
+                brakeSrc.start();
+
+                squealOsc = ctx.createOscillator();
+                squealOsc.type = 'sine';
+                squealOsc.frequency.value = 1950;
+                squealGain = ctx.createGain();
+                squealGain.gain.value = 0;
+                squealOsc.connect(squealGain);
+                squealGain.connect(master);
+                squealOsc.start();
+
+                // Plane wind noise + climb/descend turbine tone
+                const windSrc = ctx.createBufferSource();
+                windSrc.buffer = noiseBuf;
+                windSrc.loop = true;
+                windFilter = ctx.createBiquadFilter();
+                windFilter.type = 'bandpass';
+                windFilter.frequency.value = 420;
+                windFilter.Q.value = 0.7;
+                windGain = ctx.createGain();
+                windGain.gain.value = 0;
+                windSrc.connect(windFilter);
+                windFilter.connect(windGain);
+                windGain.connect(master);
+                windSrc.start();
+
+                planeOsc = ctx.createOscillator();
+                planeOsc.type = 'triangle';
+                planeOsc.frequency.value = 120;
+                planeGain = ctx.createGain();
+                planeGain.gain.value = 0;
+                planeOsc.connect(planeGain);
+                planeGain.connect(master);
+                planeOsc.start();
+
+                initialized = true;
+            }
+
+            function smooth(param, value, tc = 0.08) {
+                if (!ctx || !param) return;
+                param.setTargetAtTime(value, ctx.currentTime, tc);
+            }
+
+            function update(mode, speedAbs, opts = {}) {
+                if (!initialized || !ctx || ctx.state !== 'running') return;
+                if (mode === 'car') {
+                    const ratio = Math.min(1, speedAbs / 65);
+                    const accelOn = !!opts.accelOn;
+                    const boost = !!opts.boost;
+                    const braking = !!opts.braking;
+
+                    // 엑셀/엔진음
+                    const freq = 50 + ratio * 155 + (accelOn ? 18 : 0) + (boost ? 24 : 0);
+                    smooth(engineOsc.frequency, freq, 0.06);
+                    smooth(engineSub.frequency, freq * 0.5, 0.06);
+                    smooth(engineFilter.frequency, 190 + ratio * 750 + (accelOn ? 260 : 0), 0.08);
+                    smooth(engineGain.gain, 0.06 + ratio * 0.16 + (accelOn ? 0.07 : 0), 0.08);
+
+                    // 브레이크 마찰 + 가벼운 타이어 스키드음
+                    if (braking && speedAbs > 2.2) {
+                        const brk = Math.min(1, speedAbs / 28);
+                        smooth(brakeGain.gain, 0.08 + brk * 0.14, 0.05);
+                        smooth(brakeFilter.frequency, 1100 + brk * 900, 0.06);
+                        smooth(squealGain.gain, brk > 0.35 ? (brk - 0.35) * 0.032 : 0, 0.06);
+                        smooth(squealOsc.frequency, 1850 + brk * 260, 0.08);
+                    } else {
+                        smooth(brakeGain.gain, 0, 0.07);
+                        smooth(squealGain.gain, 0, 0.07);
+                    }
+
+                    smooth(windGain.gain, ratio * 0.05, 0.12);
+                    smooth(windFilter.frequency, 350 + ratio * 400, 0.12);
+                    smooth(planeGain.gain, 0, 0.1);
+                } else if (mode === 'plane') {
+                    const flyRatio = Math.min(1, opts.flyRatio || 0);
+                    const climbing = !!opts.climbing;
+                    const descending = !!opts.descending;
+
+                    smooth(engineGain.gain, 0, 0.1);
+                    smooth(brakeGain.gain, 0, 0.08);
+                    smooth(squealGain.gain, 0, 0.08);
+
+                    // 비행 바람 + 상승/하강 피치 변화
+                    const windFreq = 420 + flyRatio * 340 + (climbing ? 360 : 0) + (descending ? -130 : 0);
+                    const windVol = 0.08 + flyRatio * 0.11 + (climbing || descending ? 0.06 : 0);
+                    smooth(windFilter.frequency, Math.max(180, windFreq), 0.09);
+                    smooth(windGain.gain, windVol, 0.09);
+
+                    const toneFreq = 115 + flyRatio * 65 + (climbing ? 95 : 0) + (descending ? -42 : 0);
+                    const toneVol = 0.035 + flyRatio * 0.04 + (climbing || descending ? 0.055 : 0);
+                    smooth(planeOsc.frequency, Math.max(60, toneFreq), 0.08);
+                    smooth(planeGain.gain, toneVol, 0.08);
+                } else {
+                    smooth(engineGain.gain, 0, 0.09);
+                    smooth(brakeGain.gain, 0, 0.07);
+                    smooth(squealGain.gain, 0, 0.07);
+                    smooth(windGain.gain, 0, 0.12);
+                    smooth(planeGain.gain, 0, 0.1);
+                }
+            }
+
+            function playStep(running) {
+                if (!initialized || muted || !ctx || ctx.state !== 'running') return;
+                const t = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(running ? 135 : 95, t);
+                osc.frequency.exponentialRampToValueAtTime(42, t + 0.07);
+                g.gain.setValueAtTime(running ? 0.16 : 0.10, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(t);
+                osc.stop(t + 0.09);
+            }
+
+            function playJump() {
+                if (!initialized || muted || !ctx || ctx.state !== 'running') return;
+                const t = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(160, t);
+                osc.frequency.exponentialRampToValueAtTime(440, t + 0.15);
+                g.gain.setValueAtTime(0.18, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(t);
+                osc.stop(t + 0.19);
+            }
+
+            function playClick() {
+                if (!initialized || muted || !ctx || ctx.state !== 'running') return;
+                const t = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(560, t);
+                osc.frequency.exponentialRampToValueAtTime(760, t + 0.06);
+                g.gain.setValueAtTime(0.12, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(t);
+                osc.stop(t + 0.09);
+            }
+
+            function toggle() {
+                init();
+                muted = !muted;
+                if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.35, ctx.currentTime, 0.04);
+                if (btnSoundEl) btnSoundEl.textContent = muted ? '🔇 음소거' : '🔊 소리';
+                if (!muted) playClick();
+            }
+
+            function checkStep(phase, running) {
+                const cur = Math.floor(phase / Math.PI);
+                if (cur !== lastStepPhase) {
+                    lastStepPhase = cur;
+                    playStep(running);
+                }
+            }
+
+            return { init, update, playStep, playJump, playClick, toggle, checkStep };
+        })();
+
+        function toggleSound() { sfx.toggle(); }
+        window.addEventListener('pointerdown', () => sfx.init(), { passive: true });
+        window.addEventListener('keydown', () => sfx.init(), { passive: true });
+
         let lastT = performance.now();
         function tick(now) {
             const dt = Math.min((now - lastT) / 1000, 0.08);
@@ -1040,13 +1329,21 @@
                 const cam = ws3d.viewer.camera;
                 if (car.mode === 'car') {
                     const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+                    const accelOn = keys['KeyW'] || keys['ArrowUp'] || touchAccel;
+                    const brakeOn = keys['KeyS'] || keys['ArrowDown'] || touchBrake;
                     const maxFwd = boost ? 75.0 : 36.0;
                     const accel = boost ? 52.0 : 28.0;
-                    if (keys['KeyW'] || keys['ArrowUp'] || touchAccel) car.speed = Math.min(maxFwd, car.speed + accel * dt);
-                    else if (keys['KeyS'] || keys['ArrowDown'] || touchBrake) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
+                    if (accelOn) car.speed = Math.min(maxFwd, car.speed + accel * dt);
+                    else if (brakeOn) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
                     else car.speed *= Math.pow(0.45, dt);
 
                     if (keys['Space']) car.speed *= Math.pow(0.02, dt);
+
+                    sfx.update('car', Math.abs(car.speed), {
+                        accelOn,
+                        boost,
+                        braking: (brakeOn || keys['Space']) && car.speed > 2.2,
+                    });
 
                     let steer = touchSteer;
                     if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
@@ -1117,6 +1414,7 @@
                     const wantJump = keys['Space'] || touchBrake;
                     if (wantJump && car.walkY <= 0.01 && car.walkVy <= 0) {
                         car.walkVy = 7.8;
+                        sfx.playJump();
                     }
                     if (car.walkY > 0 || car.walkVy > 0) {
                         car.walkVy -= 18.0 * dt;
@@ -1129,7 +1427,9 @@
 
                     if (Math.abs(fwd) > 0.08 && car.walkY <= 0.01) {
                         car.walkBob += dt * (running ? 14 : 9);
+                        sfx.checkStep(car.walkBob, running);
                     }
+                    sfx.update('walk', 0);
                     const bob = (car.walkY <= 0.01 && Math.abs(fwd) > 0.08) ? Math.sin(car.walkBob) * (running ? 0.09 : 0.045) : 0;
 
                     const camHeading = car.heading + car.camYawOffset;
@@ -1162,12 +1462,20 @@
                     car.lat += (Math.cos(car.heading) * dist) / M_PER_DEG_LAT;
 
                     const climbSpeed = boost ? 52.0 : 28.0;
-                    if (keys['KeyE'] || touchAccel) car.planeAlt += climbSpeed * dt;
-                    if (keys['KeyQ'] || touchBrake) car.planeAlt -= climbSpeed * dt;
+                    const climbing = keys['KeyE'] || touchAccel;
+                    const descending = keys['KeyQ'] || touchBrake;
+                    if (climbing) car.planeAlt += climbSpeed * dt;
+                    if (descending) car.planeAlt -= climbSpeed * dt;
 
                     const ground = sampleGround(car.lon, car.lat);
                     car.h = isFinite(ground) ? ground : car.h;
                     car.planeAlt = Math.max(car.h + 12, Math.min(2500, car.planeAlt));
+
+                    sfx.update('plane', 0, {
+                        flyRatio: Math.min(1, Math.abs(fwd * flySpeed) / 140),
+                        climbing,
+                        descending,
+                    });
 
                     const camHeading = car.heading + car.camYawOffset;
                     const bankRoll = -turn * 0.16;
@@ -1180,6 +1488,7 @@
                     const kmh = Math.abs(fwd * flySpeed * 3.6).toFixed(0);
                     statusEl.textContent = `✈️ 비행기 · ${kmh} km/h · 고도 ${agl}m · 방향 ${compassLabel(car.heading)}`;
                 } else {
+                    sfx.update('free', 0);
                     const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 140 : 45) * dt;
                     if (keys['KeyW'] || keys['ArrowUp']) cam.moveForward(speed);
                     if (keys['KeyS'] || keys['ArrowDown']) cam.moveBackward(speed);
