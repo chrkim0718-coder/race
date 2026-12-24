@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>코리아 3D 드라이브 · V-World</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body,
+        #vmap {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0f172a;
+            font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+        }
+
+        #hud {
+            position: fixed;
+            bottom: 34px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: calc(100vw - 28px);
+            z-index: 9999;
+        }
+
+        .panel {
+            background: rgba(15, 23, 42, .80);
+            backdrop-filter: blur(12px);
+            color: #f1f5f9;
+            border: 1px solid rgba(255, 255, 255, .14);
+            border-radius: 14px;
+            padding: 10px 14px;
+            min-width: 340px;
+            position: relative;
+        }
+
+        .title {
+            font-size: 14px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .sub {
+            font-size: 11px;
+            color: #cbd5e1;
+            margin-top: 3px;
+            text-align: center;
+        }
+
+        .btns {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        button {
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .1);
+            color: #f8fafc;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background: rgba(59, 130, 246, .75);
+        }
+
+        #status {
+            position: fixed;
+            top: 12px;
+            left: 14px;
+            z-index: 9999;
+            background: rgba(15, 23, 42, .78);
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 7px 11px;
+            font-size: 12px;
+        }
+
+        .search-wrap {
+            position: relative;
+            margin-top: 8px;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        #searchInput {
+            flex: 1;
+            min-width: 170px;
+            background: rgba(15, 23, 42, .65);
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 8px;
+            padding: 6px 10px;
+            color: #f8fafc;
+            font-size: 12px;
+            outline: none;
+        }
+
+        #searchInput::placeholder {
+            color: #94a3b8;
+        }
+
+        #searchInput:focus {
+            border-color: #60a5fa;
+        }
+
+        #searchResults,
+        #presetMenu {
+            display: none;
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            right: 0;
+            margin-bottom: 8px;
+            background: rgba(15, 23, 42, .94);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, .18);
+            border-radius: 12px;
+            padding: 8px;
+            z-index: 10000;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+        }
+
+        #searchResults {
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 4px;
+        }
+
+        .preset-group {
+            font-size: 11px;
+            font-weight: 700;
+            color: #93c5fd;
+            margin: 4px 2px 6px;
+        }
+
+        .preset-group:not(:first-child) {
+            margin-top: 10px;
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .preset-btn {
+            background: rgba(255, 255, 255, .08);
+            border: 1px solid rgba(255, 255, 255, .16);
+            border-radius: 8px;
+            padding: 7px 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #f8fafc;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .preset-btn:hover {
+            background: rgba(59, 130, 246, .75);
+            border-color: #93c5fd;
+        }
+
+        .search-item {
+            padding: 7px 10px;
+            border-radius: 7px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .search-item:hover {
+            background: rgba(59, 130, 246, .35);
+        }
+
+        .search-item-title {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .search-item-addr {
+            font-size: 11px;
+            color: #cbd5e1;
+            margin-top: 2px;
+        }
+
+        .search-msg {
+            padding: 8px 10px;
+            font-size: 12px;
+            color: #cbd5e1;
+            text-align: center;
+        }
+
+        .credit-line {
+            margin-top: 7px;
+            font-size: 10px;
+            color: #94a3b8;
+            text-align: center;
+        }
+    </style>
+    <script
+        src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=6CB44A36-D6B0-307F-9C4E-362D34591A0D&domain=https://race.chatgpts.kr"></script>
+</head>
+
+<body>
+    <div id="vmap"></div>
+    <div id="hud">
+        <div class="panel">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div class="title" id="panelTitle">코리아 3D 드라이브</div>
+                <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
+            </div>
+            <div id="panelBody">
+                <div class="sub" id="hint">장소 검색 또는 주요 명소를 골라 바로 달려 보세요 · B: 주행 전환</div>
+                <div class="search-wrap">
+                    <div id="searchResults"></div>
+                    <div id="presetMenu">
+                        <div class="preset-group">서울</div>
+                        <div class="preset-grid">
+                            <button class="preset-btn" onclick="goLandmark('gwanghwamun')">광화문·세종대로</button>
+                            <button class="preset-btn" onclick="goLandmark('gangnam')">강남 테헤란로</button>
+                            <button class="preset-btn" onclick="goLandmark('yeouido')">여의도 한강공원</button>
+                            <button class="preset-btn" onclick="goLandmark('jamsil')">잠실 롯데타워</button>
+                            <button class="preset-btn" onclick="goLandmark('banpo')">반포대교</button>
+                            <button class="preset-btn" onclick="goLandmark('junggye')">중계은행사거리</button>
+                        </div>
+                        <div class="preset-group">전국 명소</div>
+                        <div class="preset-grid">
+                            <button class="preset-btn" onclick="goLandmark('haeundae')">부산 해운대</button>
+                            <button class="preset-btn" onclick="goLandmark('gwangan')">부산 광안대교</button>
+                            <button class="preset-btn" onclick="goLandmark('songdo')">인천 송도</button>
+                            <button class="preset-btn" onclick="goLandmark('jeju')">제주 애월해안</button>
+                            <button class="preset-btn" onclick="goLandmark('gyeongju')">경주 보문단지</button>
+                            <button class="preset-btn" onclick="goLandmark('yeosu')">여수 돌산대교</button>
+                        </div>
+                    </div>
+                    <div class="search-row">
+                        <input id="searchInput" type="text" placeholder="장소·주소 검색 (예: 홍대입구, 전주 한옥마을)" autocomplete="off" />
+                        <button onclick="doSearch()">검색</button>
+                        <button id="btnPresets" onclick="togglePresets()" style="background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);">주요 명소 ▾</button>
+                    </div>
+                </div>
+                <div class="btns">
+                    <button id="btnCar" onclick="toggleCar()" style="background:#2563eb;border-color:#60a5fa;">🚗 주행 시작 (B)</button>
+                    <button id="btnType" onclick="cycleCarType()" style="display:none;">차종: 세단 (C)</button>
+                    <button id="btnCam" onclick="cycleCam()" style="display:none;">시점: 3인칭 (V)</button>
+                    <button id="btnRot" onclick="rotateModelOffset()" style="display:none;">모델 방향 ↻90°</button>
+                    <button id="btnReset" onclick="resetCar()" style="display:none;">출발지 복귀</button>
+                </div>
+                <div id="sliders" style="display:none;margin:8px auto 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.14);grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;font-size:11.5px;color:#e2e8f0;max-width:340px;">
+                    <label for="rngDist">줌 / 거리</label>
+                    <input id="rngDist" type="range" min="6" max="120" step="1" value="16" oninput="updateCamSliders()" />
+                    <span id="valDist" style="min-width:38px;text-align:right;">16m</span>
+
+                    <label for="rngPitch">카메라 각도</label>
+                    <input id="rngPitch" type="range" min="-78" max="-4" step="1" value="-22" oninput="updateCamSliders()" />
+                    <span id="valPitch" style="min-width:38px;text-align:right;">-22°</span>
+
+                    <label for="rngScale">차량 배율</label>
+                    <input id="rngScale" type="range" min="0.8" max="3.0" step="0.1" value="1.2" oninput="updateCamSliders()" />
+                    <span id="valScale" style="min-width:38px;text-align:right;">1.2×</span>
+                </div>
+                <div class="credit-line">Car models: MIT License © 2026 drcollect · Map: V-World</div>
+            </div>
+        </div>
+    </div>
+    <div id="status">브이월드 3D 지도 로딩 중...</div>
+    <script>
+        const CENTER = { lon: 127.0782, lat: 37.6527 };
+        const VW_KEY = '6CB44A36-D6B0-307F-9C4E-362D34591A0D';
+        let currentPlace = { name: '중계은행사거리', lon: CENTER.lon, lat: CENTER.lat - 0.00025 };
+        const statusEl = document.getElementById('status');
+        const hintEl = document.getElementById('hint');
+        const panelTitle = document.getElementById('panelTitle');
+        const panelBody = document.getElementById('panelBody');
+        const btnTogglePanel = document.getElementById('btnTogglePanel');
+        const searchInput = document.getElementById('searchInput');
+        const searchResults = document.getElementById('searchResults');
+        const presetMenu = document.getElementById('presetMenu');
+        const btnPresets = document.getElementById('btnPresets');
+        const btnCar = document.getElementById('btnCar');
+
+        const LANDMARKS = {
+            gwanghwamun: { name: '광화문·세종대로', lon: 126.9769, lat: 37.5720, headingDeg: 180 },
+            gangnam:     { name: '강남 테헤란로', lon: 127.0276, lat: 37.4979, headingDeg: 90 },
+            yeouido:     { name: '여의도 한강공원', lon: 126.9337, lat: 37.5268, headingDeg: 110 },
+            jamsil:      { name: '잠실 롯데타워', lon: 127.1025, lat: 37.5133, headingDeg: 0 },
+            banpo:       { name: '반포대교', lon: 126.9960, lat: 37.5142, headingDeg: 165 },
+            junggye:     { name: '중계은행사거리', lon: 127.0782, lat: 37.6525, headingDeg: 0 },
+            haeundae:    { name: '부산 해운대', lon: 129.1604, lat: 35.1587, headingDeg: 65 },
+            gwangan:     { name: '부산 광안대교', lon: 129.1243, lat: 35.1462, headingDeg: 50 },
+            songdo:      { name: '인천 송도', lon: 126.6400, lat: 37.3924, headingDeg: 135 },
+            jeju:        { name: '제주 애월해안', lon: 126.3292, lat: 33.4628, headingDeg: 250 },
+            gyeongju:    { name: '경주 보문단지', lon: 129.2797, lat: 35.8404, headingDeg: 120 },
+            yeosu:       { name: '여수 돌산대교', lon: 127.7347, lat: 34.7310, headingDeg: 180 },
+        };
+        const btnType = document.getElementById('btnType');
+        const btnCam = document.getElementById('btnCam');
+        const btnRot = document.getElementById('btnRot');
+        const btnReset = document.getElementById('btnReset');
+        const slidersEl = document.getElementById('sliders');
+        const rngDist = document.getElementById('rngDist');
+        const rngPitch = document.getElementById('rngPitch');
+        const rngScale = document.getElementById('rngScale');
+        const valDist = document.getElementById('valDist');
+        const valPitch = document.getElementById('valPitch');
+        const valScale = document.getElementById('valScale');
+
+        const CAR_TYPES = [
+            { name: '세단', uri: './car_sedan.glb' },
+            { name: 'SUV',  uri: './car_suv.glb' },
+            { name: '소형', uri: './car_compact.glb' },
+        ];
+        const CAM_PRESETS = [
+            { name: '3인칭', dist: 16, pitch: -22, fpv: false },
+            { name: '운전석', dist: 0.4, pitch: -4, fpv: true },
+            { name: '쿼터뷰', dist: 42, pitch: -42, fpv: false },
+            { name: '항공지도', dist: 92, pitch: -72, fpv: false },
+        ];
+
+        const car = {
+            active: false,
+            lon: CENTER.lon,
+            lat: CENTER.lat - 0.00025,
+            h: 31,
+            heading: 0,
+            speed: 0,
+            roll: 0,
+            typeIdx: 0,
+            camMode: 0,
+            dist: 16,
+            pitchDeg: -22,
+            camYawOffset: 0,
+            scale: 1.2,
+            yawOffsetDeg: 180,
+            entity: null,
+            shadow: null,
+            ready: false,
+        };
+        const M_PER_DEG_LAT = 111320;
+        let M_PER_DEG_LON = 111320 * Math.cos(CENTER.lat * Math.PI / 180);
+
+        function setFreeControls(enabled) {
+            if (!window.ws3d || !ws3d.viewer) return;
+            const c = ws3d.viewer.scene.screenSpaceCameraController;
+            c.enableRotate = enabled;
+            c.enableTranslate = enabled;
+            c.enableZoom = enabled;
+            c.enableTilt = enabled;
+            c.enableLook = enabled;
+        }
+
+        function sampleGround(lon, lat) {
+            if (!window.ws3d || !ws3d.viewer) return 31;
+            const scene = ws3d.viewer.scene;
+            const carto = Cesium.Cartographic.fromDegrees(lon, lat);
+            let h = scene.globe.getHeight(carto);
+            if (typeof h !== 'number' || !isFinite(h)) h = car.h;
+            if (typeof scene.sampleHeight === 'function') {
+                try {
+                    const exclude = [];
+                    if (car.entity) exclude.push(car.entity);
+                    if (car.shadow) exclude.push(car.shadow);
+                    const mh = scene.sampleHeight(carto, exclude);
+                    if (typeof mh === 'number' && isFinite(mh) && mh > h) {
+                        // Snap onto bridge decks & overpasses while ignoring sudden tall building roofs
+                        const stepUp = mh - car.h;
+                        if (stepUp < 10) {
+                            h = mh;
+                        }
+                    }
+                } catch (_) {}
+            }
+            return h;
+        }
+
+        function carOrient() {
+            const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h);
+            const yawOff = Cesium.Math.toRadians(car.yawOffsetDeg);
+            const hpr = new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2 + yawOff, 0, -car.roll);
+            return Cesium.Transforms.headingPitchRollQuaternion(pos, hpr);
+        }
+
+        function initCarEntity() {
+            if (car.ready || !window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') return;
+            const viewer = ws3d.viewer;
+
+            car.shadow = viewer.entities.add({
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.05), false),
+                ellipse: {
+                    semiMajorAxis: 2.35 * car.scale,
+                    semiMinorAxis: 1.05 * car.scale,
+                    height: new Cesium.CallbackProperty(() => car.h + 0.05, false),
+                    rotation: new Cesium.CallbackProperty(() => Math.PI / 2 - car.heading, false),
+                    material: Cesium.Color.BLACK.withAlpha(0.32),
+                },
+                show: false,
+            });
+
+            car.entity = viewer.entities.add({
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.08), false),
+                orientation: new Cesium.CallbackProperty(() => carOrient(), false),
+                model: {
+                    uri: CAR_TYPES[car.typeIdx].uri,
+                    scale: car.scale,
+                    minimumPixelSize: 36,
+                    maximumScale: 4.5,
+                },
+                show: false,
+            });
+
+            car.ready = true;
+        }
+
+        function setCarVisible(v) {
+            if (car.entity) car.entity.show = v;
+            if (car.shadow) car.shadow.show = v;
+        }
+
+        function updateCamSliders() {
+            car.dist = parseFloat(rngDist.value);
+            car.pitchDeg = parseFloat(rngPitch.value);
+            car.scale = parseFloat(rngScale.value);
+            valDist.textContent = `${Math.round(car.dist)}m`;
+            valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
+            valScale.textContent = `${car.scale.toFixed(1)}×`;
+            if (car.entity && car.entity.model) car.entity.model.scale = car.scale;
+            if (car.shadow && car.shadow.ellipse) {
+                car.shadow.ellipse.semiMajorAxis = 2.35 * car.scale;
+                car.shadow.ellipse.semiMinorAxis = 1.05 * car.scale;
+            }
+        }
+
+        function cycleCarType() {
+            car.typeIdx = (car.typeIdx + 1) % CAR_TYPES.length;
+            btnType.textContent = `차종: ${CAR_TYPES[car.typeIdx].name} (C)`;
+            if (car.entity && car.entity.model) {
+                car.entity.model.uri = CAR_TYPES[car.typeIdx].uri;
+            }
+        }
+
+        function rotateModelOffset() {
+            car.yawOffsetDeg = (car.yawOffsetDeg + 90) % 360;
+        }
+
+        function resetCar() {
+            car.lon = currentPlace.lon;
+            car.lat = currentPlace.lat;
+            M_PER_DEG_LON = 111320 * Math.cos(car.lat * Math.PI / 180);
+            car.heading = 0;
+            car.camYawOffset = 0;
+            car.speed = 0;
+            car.roll = 0;
+            car.h = sampleGround(car.lon, car.lat);
+            if (!car.active) toggleCar();
+        }
+
+        let panelCollapsed = false;
+        function togglePanel() {
+            panelCollapsed = !panelCollapsed;
+            panelBody.style.display = panelCollapsed ? 'none' : '';
+            btnTogglePanel.textContent = panelCollapsed ? '패널 열기 ▴' : '패널 접기 ▾';
+            if (panelCollapsed) {
+                searchResults.style.display = 'none';
+                presetMenu.style.display = 'none';
+                btnPresets.textContent = '주요 명소 ▾';
+            }
+        }
+
+        function togglePresets() {
+            const open = presetMenu.style.display === 'block';
+            presetMenu.style.display = open ? 'none' : 'block';
+            btnPresets.textContent = open ? '주요 명소 ▾' : '주요 명소 ▴';
+            if (!open) searchResults.style.display = 'none';
+        }
+
+        function goLandmark(key) {
+            const p = LANDMARKS[key];
+            if (!p) return;
+            presetMenu.style.display = 'none';
+            btnPresets.textContent = '주요 명소 ▾';
+            jumpToPlace(p.lon, p.lat, p.name, p.headingDeg || 0);
+        }
+
+        function jsonpSearch(type, category, query) {
+            return new Promise((resolve, reject) => {
+                const cbName = 'vwSearchCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+                const params = new URLSearchParams({
+                    service: 'search',
+                    request: 'search',
+                    version: '2.0',
+                    crs: 'EPSG:4326',
+                    size: '6',
+                    page: '1',
+                    query: query,
+                    type: type,
+                    format: 'json',
+                    errorformat: 'json',
+                    key: VW_KEY,
+                    callback: cbName,
+                });
+                if (category) params.set('category', category);
+                const host = 'api.' + 'vworld.kr';
+                const script = document.createElement('script');
+                const timer = setTimeout(() => {
+                    cleanup();
+                    reject(new Error('timeout'));
+                }, 7000);
+                function cleanup() {
+                    clearTimeout(timer);
+                    delete window[cbName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+                window[cbName] = (data) => {
+                    cleanup();
+                    resolve(data);
+                };
+                script.onerror = () => {
+                    cleanup();
+                    reject(new Error('network'));
+                };
+                script.src = 'https://' + host + '/req/search?' + params.toString();
+                document.head.appendChild(script);
+            });
+        }
+
+        function showSearchMessage(msg) {
+            searchResults.innerHTML = '';
+            const div = document.createElement('div');
+            div.className = 'search-msg';
+            div.textContent = msg;
+            searchResults.appendChild(div);
+            searchResults.style.display = 'block';
+        }
+
+        function normalizeItems(data, type) {
+            const resp = data && data.response;
+            if (!resp || resp.status !== 'OK' || !resp.result || !Array.isArray(resp.result.items)) return [];
+            return resp.result.items.map((it) => {
+                const addrObj = it.address || {};
+                const road = addrObj.road || '';
+                const parcel = addrObj.parcel || '';
+                const title = type === 'place'
+                    ? (it.title || addrObj.bldnm || road || parcel)
+                    : (addrObj.bldnm || road || parcel);
+                const sub = road || parcel || it.category || '';
+                return {
+                    title,
+                    addr: sub,
+                    lon: parseFloat(it.point && it.point.x),
+                    lat: parseFloat(it.point && it.point.y),
+                };
+            }).filter((x) => isFinite(x.lon) && isFinite(x.lat));
+        }
+
+        async function doSearch() {
+            const q = searchInput.value.trim();
+            if (!q) {
+                searchResults.style.display = 'none';
+                return;
+            }
+            showSearchMessage('검색 중...');
+            try {
+                let items = normalizeItems(await jsonpSearch('place', '', q), 'place');
+                if (items.length === 0) {
+                    items = normalizeItems(await jsonpSearch('address', 'road', q), 'address');
+                }
+                if (items.length === 0) {
+                    items = normalizeItems(await jsonpSearch('address', 'parcel', q), 'address');
+                }
+                if (items.length === 0) {
+                    showSearchMessage('검색 결과가 없습니다. 다른 키워드나 주소로 검색해 보세요.');
+                    return;
+                }
+                searchResults.innerHTML = '';
+                items.forEach((item) => {
+                    const row = document.createElement('div');
+                    row.className = 'search-item';
+                    const t = document.createElement('div');
+                    t.className = 'search-item-title';
+                    t.textContent = item.title;
+                    const a = document.createElement('div');
+                    a.className = 'search-item-addr';
+                    a.textContent = item.addr;
+                    row.appendChild(t);
+                    row.appendChild(a);
+                    row.onclick = () => jumpToPlace(item.lon, item.lat, item.title);
+                    searchResults.appendChild(row);
+                });
+                searchResults.style.display = 'block';
+            } catch (err) {
+                showSearchMessage('검색 요청 실패 (네트워크 또는 API 응답을 확인하세요)');
+            }
+        }
+
+        function jumpToPlace(lon, lat, label, headingDeg = 0) {
+            if (!window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') return;
+            initCarEntity();
+            currentPlace = { name: label, lon, lat };
+            panelTitle.textContent = `${label} · 3D 드라이브`;
+            searchResults.style.display = 'none';
+            presetMenu.style.display = 'none';
+            btnPresets.textContent = '주요 명소 ▾';
+            searchInput.blur();
+
+            const headingRad = Cesium.Math.toRadians(headingDeg);
+            car.lon = lon;
+            car.lat = lat;
+            M_PER_DEG_LON = 111320 * Math.cos(lat * Math.PI / 180);
+            car.heading = headingRad;
+            car.camYawOffset = 0;
+            car.speed = 0;
+            car.roll = 0;
+            const initialGround = sampleGround(lon, lat);
+            car.h = isFinite(initialGround) ? initialGround : 31;
+
+            if (!car.active) toggleCar();
+
+            // Move camera immediately so terrain tiles load around the chosen spot
+            const pitchRad = Cesium.Math.toRadians(car.pitchDeg);
+            const horiz = car.dist * Math.cos(pitchRad);
+            const vert = Math.max(2.2, car.dist * Math.sin(-pitchRad) + 1.6);
+            const cLon = lon - (Math.sin(headingRad) * horiz) / M_PER_DEG_LON;
+            const cLat = lat - (Math.cos(headingRad) * horiz) / M_PER_DEG_LAT;
+            ws3d.viewer.camera.setView({
+                destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, car.h + vert),
+                orientation: { heading: headingRad, pitch: pitchRad, roll: 0 },
+            });
+            // Re-sample ground height as new terrain tiles finish streaming in
+            [400, 1200, 2500].forEach((ms) => {
+                setTimeout(() => {
+                    const g = sampleGround(car.lon, car.lat);
+                    if (typeof g === 'number' && isFinite(g)) car.h = g;
+                }, ms);
+            });
+            statusEl.textContent = `📍 ${label} 도착 · 바로 W/↑ 키로 출발하세요!`;
+        }
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                doSearch();
+            } else if (e.key === 'Escape') {
+                searchResults.style.display = 'none';
+                presetMenu.style.display = 'none';
+                btnPresets.textContent = '주요 명소 ▾';
+                searchInput.blur();
+            }
+            e.stopPropagation();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-wrap')) {
+                searchResults.style.display = 'none';
+                presetMenu.style.display = 'none';
+                btnPresets.textContent = '주요 명소 ▾';
+            }
+        });
+
+        function toggleCar() {
+            if (!window.ws3d || !ws3d.viewer) return;
+            initCarEntity();
+            car.active = !car.active;
+            setCarVisible(car.active);
+            setFreeControls(!car.active);
+            btnCar.textContent = car.active ? '✈️ 자유 비행 (B)' : '🚗 주행 시작 (B)';
+            btnCar.style.background = car.active ? '#dc2626' : '#2563eb';
+            const show = car.active ? '' : 'none';
+            btnType.style.display = show;
+            btnCam.style.display = show;
+            btnRot.style.display = show;
+            btnReset.style.display = show;
+            slidersEl.style.display = car.active ? 'grid' : 'none';
+            if (car.active) {
+                car.h = sampleGround(car.lon, car.lat);
+                hintEl.textContent = 'W/↑: 가속 · S/↓: 후진 · A/D: 조향 · 우클릭 드래그: 카메라 각도 · 휠: 줌 · Shift: 부스트 · C: 차종 · V: 시점 · B: 자유 비행';
+            } else {
+                hintEl.textContent = '드래그: 이동 · 휠: 줌 · WASD/방향키: 비행 · Q/E: 고도 · B: 자동차 주행 시작';
+                statusEl.textContent = `자유 비행 모드 · ${currentPlace.name} (${car.lon.toFixed(4)}, ${car.lat.toFixed(4)})`;
+            }
+        }
+
+        function cycleCam() {
+            car.camMode = (car.camMode + 1) % CAM_PRESETS.length;
+            car.camYawOffset = 0;
+            const p = CAM_PRESETS[car.camMode];
+            btnCam.textContent = `시점: ${p.name} (V)`;
+            if (!p.fpv) {
+                car.dist = p.dist;
+                car.pitchDeg = p.pitch;
+                rngDist.value = p.dist;
+                rngPitch.value = p.pitch;
+                valDist.textContent = `${p.dist}m`;
+                valPitch.textContent = `${p.pitch}°`;
+            }
+        }
+
+        function flyPreset(name) {
+            if (!window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') return;
+            if (car.active) toggleCar();
+            const presets = {
+                overview: { lon: CENTER.lon, lat: CENTER.lat - 0.0028, alt: 320, heading: 0, pitch: -42 },
+                north: { lon: CENTER.lon, lat: CENTER.lat - 0.0005, alt: 68, heading: -5, pitch: -10 },
+                east: { lon: CENTER.lon - 0.0004, lat: CENTER.lat, alt: 68, heading: 92, pitch: -10 },
+                south: { lon: CENTER.lon, lat: CENTER.lat + 0.0005, alt: 68, heading: 180, pitch: -10 },
+                west: { lon: CENTER.lon + 0.0004, lat: CENTER.lat, alt: 68, heading: -98, pitch: -10 },
+                low: { lon: CENTER.lon, lat: CENTER.lat - 0.0009, alt: 46, heading: 0, pitch: -6 },
+            };
+            const p = presets[name] || presets.overview;
+            ws3d.viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.alt),
+                orientation: { heading: Cesium.Math.toRadians(p.heading), pitch: Cesium.Math.toRadians(p.pitch), roll: 0 },
+                duration: 1.2,
+            });
+        }
+
+        window.addEventListener('wheel', (e) => {
+            if (!car.active) return;
+            if (CAM_PRESETS[car.camMode].fpv) return;
+            e.preventDefault();
+            car.dist = Math.min(120, Math.max(6, car.dist + Math.sign(e.deltaY) * Math.max(2, car.dist * 0.12)));
+            rngDist.value = Math.round(car.dist);
+            valDist.textContent = `${Math.round(car.dist)}m`;
+        }, { passive: false });
+
+        let isRightDragging = false;
+        let lastDragX = 0;
+        let lastDragY = 0;
+        window.addEventListener('contextmenu', (e) => {
+            if (!car.active) return;
+            if (e.target.closest('#hud')) return;
+            e.preventDefault();
+        });
+        window.addEventListener('mousedown', (e) => {
+            if (!car.active || e.button !== 2) return;
+            if (e.target.closest('#hud')) return;
+            isRightDragging = true;
+            lastDragX = e.clientX;
+            lastDragY = e.clientY;
+            e.preventDefault();
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isRightDragging || !car.active) return;
+            const dx = e.clientX - lastDragX;
+            const dy = e.clientY - lastDragY;
+            lastDragX = e.clientX;
+            lastDragY = e.clientY;
+            car.camYawOffset += dx * 0.008;
+            car.pitchDeg = Math.min(-4, Math.max(-78, car.pitchDeg + dy * 0.25));
+            rngPitch.value = Math.round(car.pitchDeg);
+            valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
+        });
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 2) isRightDragging = false;
+        });
+
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement === searchInput) return;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+            if (!e.repeat) {
+                if (e.code === 'KeyB') toggleCar();
+                if (e.code === 'KeyV' && car.active) cycleCam();
+                if (e.code === 'KeyC' && car.active) cycleCarType();
+            }
+            keys[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        function compassLabel(rad) {
+            const deg = ((rad * 180 / Math.PI) % 360 + 360) % 360;
+            const dirs = ['북(N)', '북동(NE)', '동(E)', '남동(SE)', '남(S)', '남서(SW)', '서(W)', '북서(NW)'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+
+        let lastT = performance.now();
+        function tick(now) {
+            const dt = Math.min((now - lastT) / 1000, 0.08);
+            lastT = now;
+            if (window.ws3d && ws3d.viewer) {
+                const cam = ws3d.viewer.camera;
+                if (car.active) {
+                    const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+                    const maxFwd = boost ? 75.0 : 36.0;
+                    const accel = boost ? 52.0 : 28.0;
+                    if (keys['KeyW'] || keys['ArrowUp']) car.speed = Math.min(maxFwd, car.speed + accel * dt);
+                    else if (keys['KeyS'] || keys['ArrowDown']) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
+                    else car.speed *= Math.pow(0.45, dt);
+
+                    if (keys['Space']) car.speed *= Math.pow(0.02, dt);
+
+                    let steer = 0;
+                    if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
+                    if (keys['KeyD'] || keys['ArrowRight']) steer += 1;
+                    const turnRate = 1.65 * Math.min(1, Math.abs(car.speed) / 3.2 + (steer && Math.abs(car.speed) < 0.25 ? 0.25 : 0));
+                    car.heading += steer * turnRate * dt * (car.speed < -0.2 ? -1 : 1);
+
+                    const targetRoll = -steer * Math.min(1, Math.abs(car.speed) / 14) * 0.06;
+                    car.roll += (targetRoll - car.roll) * Math.min(1, dt * 8);
+
+                    const dist = car.speed * dt;
+                    car.lon += (Math.sin(car.heading) * dist) / M_PER_DEG_LON;
+                    car.lat += (Math.cos(car.heading) * dist) / M_PER_DEG_LAT;
+
+                    const targetH = sampleGround(car.lon, car.lat);
+                    car.h += (targetH - car.h) * Math.min(1, dt * 10);
+
+                    const camHeading = car.heading + car.camYawOffset;
+                    const s = Math.sin(camHeading), c = Math.cos(camHeading);
+                    const preset = CAM_PRESETS[car.camMode];
+                    if (preset.fpv) {
+                        const cLon = car.lon + (Math.sin(car.heading) * 0.3) / M_PER_DEG_LON;
+                        const cLat = car.lat + (Math.cos(car.heading) * 0.3) / M_PER_DEG_LAT;
+                        const cAlt = car.h + 1.55 * car.scale;
+                        cam.setView({
+                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
+                            orientation: { heading: camHeading, pitch: Cesium.Math.toRadians(Math.min(10, Math.max(-35, car.pitchDeg > -12 ? car.pitchDeg : -4))), roll: 0 },
+                        });
+                    } else {
+                        const pitchRad = Cesium.Math.toRadians(car.pitchDeg);
+                        const horiz = car.dist * Math.cos(pitchRad);
+                        const vert = Math.max(2.2, car.dist * Math.sin(-pitchRad) + 1.6);
+                        const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
+                        const cLat = car.lat - (c * horiz) / M_PER_DEG_LAT;
+                        const cAlt = Math.max(car.h + vert, sampleGround(cLon, cLat) + 2.4);
+                        cam.setView({
+                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
+                            orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
+                        });
+                    }
+
+                    const kmh = Math.abs(car.speed * 3.6).toFixed(1);
+                    statusEl.textContent = `🚗 ${CAR_TYPES[car.typeIdx].name} · ${kmh} km/h · 방향 ${compassLabel(car.heading)} · 거리 ${Math.round(car.dist)}m · 각도 ${Math.round(car.pitchDeg)}°`;
+                } else {
+                    const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 140 : 45) * dt;
+                    if (keys['KeyW'] || keys['ArrowUp']) cam.moveForward(speed);
+                    if (keys['KeyS'] || keys['ArrowDown']) cam.moveBackward(speed);
+                    if (keys['KeyA'] || keys['ArrowLeft']) cam.moveLeft(speed);
+                    if (keys['KeyD'] || keys['ArrowRight']) cam.moveRight(speed);
+                    if (keys['KeyE'] || keys['Space']) cam.moveUp(speed * 0.7);
+                    if (keys['KeyQ'] || keys['KeyC']) cam.moveDown(speed * 0.7);
+                }
+            }
+            requestAnimationFrame(tick);
+        }
+
+        window.addEventListener('load', () => {
+            if (typeof vw === 'undefined' || !vw.Map) {
+                statusEl.textContent = '브이월드 스크립트 로드 실패 (도메인 등록 또는 서버 장애 여부를 확인하세요)';
+                return;
+            }
+            const initCam = new vw.CameraPosition(
+                new vw.CoordZ(CENTER.lon, CENTER.lat - 0.0028, 320),
+                new vw.Direction(0, -42, 0)
+            );
+            let started = false;
+            const onReady = () => {
+                if (started) return;
+                started = true;
+                try {
+                    const scene = ws3d.viewer.scene;
+                    scene.hdr = false;
+                    if (scene.globe) {
+                        scene.globe.tileCacheSize = 2500;
+                        scene.globe.preloadAncestors = true;
+                        scene.globe.preloadSiblings = true;
+                        scene.globe.maximumScreenSpaceError = 2;
+                    }
+                    if (ws3d.viewer.camera && ws3d.viewer.camera.frustum) {
+                        ws3d.viewer.camera.frustum.near = 0.5;
+                    }
+                } catch (_) {}
+                initCarEntity();
+                statusEl.textContent = '준비 완료 · B 키 또는 [🚗 주행 시작] 버튼으로 출발하세요!';
+                requestAnimationFrame(tick);
+            };
+            vw.ws3dInitCallBack = onReady;
+            const map = new vw.Map();
+            const options = {
+                mapId: 'vmap',
+                initPosition: initCam,
+                logo: true,
+                navigation: true,
+            };
+            map.setOption(options);
+            map.setMapId('vmap');
+            map.setInitPosition(initCam);
+            map.setLogoVisible(true);
+            map.setNavigationZoomVisible(true);
+            map.start();
+            setTimeout(() => {
+                if (window.ws3d && ws3d.viewer) onReady();
+                else statusEl.textContent = '초기화 대기 중 (Network 탭에서 실패한 요청이 있는지 확인하세요)';
+            }, 6000);
+        });
+    </script>
+</body>
+
+</html>
