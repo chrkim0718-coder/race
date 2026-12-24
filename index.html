@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>코리아 3D 드라이브 · V-World</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚗</text></svg>">
     <style>
         * {
             box-sizing: border-box;
@@ -669,6 +670,11 @@
                 './walker.glb',
                 (m) => {
                     extraModels.walkPrimitive = m;
+                    const rawR = (m.boundingSphere && m.boundingSphere.radius) ? m.boundingSphere.radius : 1.0;
+                    // Auto-normalize cm-scaled rigged GLBs (e.g. radius ~0.0117m -> ~1.0m radius / ~1.8m human height)
+                    const autoScale = (rawR > 0.001 && rawR < 0.25) ? (1.0 / rawR) : 1.0;
+                    m.scale = autoScale;
+                    extraModels.walkScale = autoScale;
                     extraModels.walkGlb = true;
                     extraModels.walkStatus = 'glb';
                     try {
@@ -685,29 +691,6 @@
                     updateEntityVisibility();
                 }
             );
-            fetch('./drone.glb', { method: 'HEAD' })
-                .then((r) => {
-                    if (r.ok && window.ws3d && ws3d.viewer) {
-                        extraModels.droneGlb = true;
-                        extraModels.droneEntity = ws3d.viewer.entities.add({
-                            position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false),
-                            orientation: new Cesium.CallbackProperty(() => {
-                                const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt);
-                                const hpr = new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, -0.08, -car.roll);
-                                return Cesium.Transforms.headingPitchRollQuaternion(pos, hpr);
-                            }, false),
-                            model: {
-                                uri: './drone.glb',
-                                scale: 1.0,
-                                maximumScale: 2.0,
-                                runAnimations: true,
-                            },
-                            show: car.mode === 'plane',
-                        });
-                        updateEntityVisibility();
-                    }
-                })
-                .catch(() => {});
         }
 
         function localOffsetPos(lon, lat, alt, heading, rightM, fwdM, upM) {
