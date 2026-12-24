@@ -618,6 +618,9 @@
         function checkExternalModels() {
             if (extraModels.checked) return;
             extraModels.checked = true;
+            if (window.ws3d && ws3d.viewer && ws3d.viewer.clock) {
+                ws3d.viewer.clock.shouldAnimate = true;
+            }
             fetch('./walker.glb', { method: 'HEAD' })
                 .then((r) => {
                     if (r.ok && window.ws3d && ws3d.viewer) {
@@ -707,12 +710,12 @@
 
             // Fallback 3rd-person animated walker (used automatically when ./walker.glb is not present)
             extraModels.walkShadow = viewer.entities.add({
-                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.04), false),
-                ellipse: {
-                    semiMajorAxis: 0.42,
-                    semiMinorAxis: 0.42,
-                    height: new Cesium.CallbackProperty(() => car.h + 0.04, false),
-                    material: Cesium.Color.BLACK.withAlpha(0.30),
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.02), false),
+                cylinder: {
+                    length: 0.02,
+                    topRadius: 0.42,
+                    bottomRadius: 0.42,
+                    material: Cesium.Color.BLACK.withAlpha(0.28),
                 },
                 show: false,
             });
@@ -778,11 +781,11 @@
 
             // FableFlight drone geometry (from src/aircraft/drone.rs: graphite body + orange shell + landing skids + front gimbal + 4 motors + spinning rotor discs)
             extraModels.droneShadow = viewer.entities.add({
-                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.08), false),
-                ellipse: {
-                    semiMajorAxis: 0.9,
-                    semiMinorAxis: 0.9,
-                    height: new Cesium.CallbackProperty(() => car.h + 0.08, false),
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.04), false),
+                cylinder: {
+                    length: 0.02,
+                    topRadius: 0.85,
+                    bottomRadius: 0.85,
                     material: Cesium.Color.BLACK.withAlpha(0.24),
                 },
                 show: false,
