@@ -382,7 +382,7 @@
                     <span id="valDist" style="min-width:38px;text-align:right;">16m</span>
 
                     <label for="rngPitch">카메라 각도</label>
-                    <input id="rngPitch" type="range" min="-78" max="-4" step="1" value="-22" oninput="updateCamSliders()" />
+                    <input id="rngPitch" type="range" min="-85" max="20" step="1" value="-22" oninput="updateCamSliders()" />
                     <span id="valPitch" style="min-width:38px;text-align:right;">-22°</span>
 
                     <label for="rngScale">차량 배율</label>
@@ -632,7 +632,7 @@
                             model: {
                                 uri: './walker.glb',
                                 scale: 1.0,
-                                minimumPixelSize: 32,
+                                maximumScale: 1.0,
                                 runAnimations: true,
                             },
                             show: car.mode === 'walk',
@@ -654,8 +654,8 @@
                             }, false),
                             model: {
                                 uri: './drone.glb',
-                                scale: 1.2,
-                                minimumPixelSize: 36,
+                                scale: 1.0,
+                                maximumScale: 2.0,
                                 runAnimations: true,
                             },
                             show: car.mode === 'plane',
@@ -776,14 +776,14 @@
                 }),
             ];
 
-            // Fallback 3rd-person animated drone (used automatically when ./drone.glb is not present)
+            // FableFlight drone geometry (from src/aircraft/drone.rs: graphite body + orange shell + landing skids + front gimbal + 4 motors + spinning rotor discs)
             extraModels.droneShadow = viewer.entities.add({
                 position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.08), false),
                 ellipse: {
-                    semiMajorAxis: 1.4,
-                    semiMinorAxis: 1.4,
+                    semiMajorAxis: 0.9,
+                    semiMinorAxis: 0.9,
                     height: new Cesium.CallbackProperty(() => car.h + 0.08, false),
-                    material: Cesium.Color.BLACK.withAlpha(0.22),
+                    material: Cesium.Color.BLACK.withAlpha(0.24),
                 },
                 show: false,
             });
@@ -791,63 +791,105 @@
                 const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt);
                 return Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, -0.06, -car.roll));
             };
-            const rotorOffsets = [
-                [-0.85,  0.85],
-                [ 0.85,  0.85],
-                [-0.85, -0.85],
-                [ 0.85, -0.85],
+            const ffGraphite = Cesium.Color.fromCssColorString('#292e36');
+            const ffOrange = Cesium.Color.fromCssColorString('#eb5714');
+            const ffDarkMetal = Cesium.Color.fromCssColorString('#14171c');
+            const ffLensGlass = Cesium.Color.fromCssColorString('#1a2e3d');
+            const ffPropBlur = Cesium.Color.fromCssColorString('#d9e0ea').withAlpha(0.55);
+            const ffScale = 1.8; // clean visible 3rd-person drone size
+            const motorOffsets = [
+                [-0.38 * ffScale,  0.36 * ffScale],
+                [ 0.38 * ffScale,  0.36 * ffScale],
+                [-0.38 * ffScale, -0.36 * ffScale],
+                [ 0.38 * ffScale, -0.36 * ffScale],
             ];
             extraModels.droneParts = [
-                // Center body
+                // Central graphite fuselage
                 viewer.entities.add({
                     position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false),
                     orientation: new Cesium.CallbackProperty(droneOrient, false),
-                    box: { dimensions: new Cesium.Cartesian3(1.15, 0.62, 0.24), material: Cesium.Color.fromCssColorString('#1e293b') },
+                    box: { dimensions: new Cesium.Cartesian3(0.44 * ffScale, 0.28 * ffScale, 0.11 * ffScale), material: ffGraphite },
                     show: false,
                 }),
-                // Cross arm 1
+                // Orange top shell
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.01 * ffScale, 0.055 * ffScale), false),
+                    orientation: new Cesium.CallbackProperty(droneOrient, false),
+                    box: { dimensions: new Cesium.Cartesian3(0.34 * ffScale, 0.22 * ffScale, 0.05 * ffScale), material: ffOrange },
+                    show: false,
+                }),
+                // Landing skids (left & right)
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, -0.14 * ffScale, 0, -0.13 * ffScale), false),
+                    orientation: new Cesium.CallbackProperty(droneOrient, false),
+                    box: { dimensions: new Cesium.Cartesian3(0.36 * ffScale, 0.025 * ffScale, 0.025 * ffScale), material: ffDarkMetal },
+                    show: false,
+                }),
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0.14 * ffScale, 0, -0.13 * ffScale), false),
+                    orientation: new Cesium.CallbackProperty(droneOrient, false),
+                    box: { dimensions: new Cesium.Cartesian3(0.36 * ffScale, 0.025 * ffScale, 0.025 * ffScale), material: ffDarkMetal },
+                    show: false,
+                }),
+                // Front gimbal camera + lens glass
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.23 * ffScale, -0.035 * ffScale), false),
+                    orientation: new Cesium.CallbackProperty(droneOrient, false),
+                    box: { dimensions: new Cesium.Cartesian3(0.08 * ffScale, 0.09 * ffScale, 0.08 * ffScale), material: ffDarkMetal },
+                    show: false,
+                }),
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.275 * ffScale, -0.035 * ffScale), false),
+                    ellipsoid: { radii: new Cesium.Cartesian3(0.028 * ffScale, 0.028 * ffScale, 0.028 * ffScale), material: ffLensGlass },
+                    show: false,
+                }),
+                // Diagonal cross arms (graphite)
                 viewer.entities.add({
                     position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false),
                     orientation: new Cesium.CallbackProperty(() => {
                         const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt);
                         return Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(car.heading - Math.PI / 4, -0.06, -car.roll));
                     }, false),
-                    box: { dimensions: new Cesium.Cartesian3(2.35, 0.14, 0.08), material: Cesium.Color.fromCssColorString('#475569') },
+                    box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: ffGraphite },
                     show: false,
                 }),
-                // Cross arm 2
                 viewer.entities.add({
                     position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false),
                     orientation: new Cesium.CallbackProperty(() => {
                         const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt);
                         return Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(car.heading - 3 * Math.PI / 4, -0.06, -car.roll));
                     }, false),
-                    box: { dimensions: new Cesium.Cartesian3(2.35, 0.14, 0.08), material: Cesium.Color.fromCssColorString('#475569') },
+                    box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: ffGraphite },
                     show: false,
                 }),
-                // Front indicator LED (cyan)
-                viewer.entities.add({
-                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.56, 0.04), false),
-                    ellipsoid: { radii: new Cesium.Cartesian3(0.11, 0.11, 0.08), material: Cesium.Color.fromCssColorString('#38bdf8') },
-                    show: false,
-                }),
-                // Rear LED (red)
-                viewer.entities.add({
-                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, -0.56, 0.04), false),
-                    ellipsoid: { radii: new Cesium.Cartesian3(0.11, 0.11, 0.08), material: Cesium.Color.fromCssColorString('#ef4444') },
-                    show: false,
-                }),
-                // 4 spinning rotor blades
-                ...rotorOffsets.map(([rx, ry], idx) => viewer.entities.add({
-                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.12), false),
-                    orientation: new Cesium.CallbackProperty(() => {
-                        const pos = localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.12);
-                        const dir = idx % 2 === 0 ? 1 : -1;
-                        return Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(extraModels.rotorAngle * dir, 0, 0));
-                    }, false),
-                    box: { dimensions: new Cesium.Cartesian3(1.05, 0.10, 0.03), material: Cesium.Color.fromCssColorString('#cbd5e1').withAlpha(0.88) },
-                    show: false,
-                })),
+                // 4 motor pods + orange dome caps + translucent spinning rotor discs
+                ...motorOffsets.flatMap(([rx, ry], idx) => [
+                    viewer.entities.add({
+                        position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.03 * ffScale), false),
+                        cylinder: { length: 0.07 * ffScale, topRadius: 0.042 * ffScale, bottomRadius: 0.042 * ffScale, material: ffDarkMetal },
+                        show: false,
+                    }),
+                    viewer.entities.add({
+                        position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.068 * ffScale), false),
+                        ellipsoid: { radii: new Cesium.Cartesian3(0.030 * ffScale, 0.030 * ffScale, 0.022 * ffScale), material: ffOrange },
+                        show: false,
+                    }),
+                    viewer.entities.add({
+                        position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.085 * ffScale), false),
+                        orientation: new Cesium.CallbackProperty(() => {
+                            const pos = localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.085 * ffScale);
+                            const dir = idx % 2 === 0 ? 1 : -1;
+                            return Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(extraModels.rotorAngle * dir, 0, 0));
+                        }, false),
+                        box: { dimensions: new Cesium.Cartesian3(0.46 * ffScale, 0.045 * ffScale, 0.012 * ffScale), material: ffPropBlur },
+                        show: false,
+                    }),
+                    viewer.entities.add({
+                        position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.085 * ffScale), false),
+                        ellipse: { semiMajorAxis: 0.24 * ffScale, semiMinorAxis: 0.24 * ffScale, height: new Cesium.CallbackProperty(() => car.planeAlt + 0.085 * ffScale, false), material: ffPropBlur.withAlpha(0.28) },
+                        show: false,
+                    }),
+                ]),
             ];
 
             car.ready = true;
@@ -1195,8 +1237,8 @@
                 hintEl.textContent = 'W/↑ 가속 · S/↓ 브레이크/후진 · A/D·←/→ 조향 · Shift 부스트 · Space 급정지 · C 차종 · V 시점';
             } else if (target === 'walk') {
                 car.h = sampleGround(car.lon, car.lat);
-                car.dist = 7.5;
-                car.pitchDeg = -16;
+                car.dist = 5.5;
+                car.pitchDeg = -14;
                 rngDist.value = Math.round(car.dist);
                 rngPitch.value = Math.round(car.pitchDeg);
                 valDist.textContent = `${Math.round(car.dist)}m`;
@@ -1206,7 +1248,7 @@
                 const g = sampleGround(car.lon, car.lat);
                 car.h = isFinite(g) ? g : car.h;
                 car.planeAlt = Math.max(car.h + 75, prevMode === 'plane' ? car.planeAlt : car.h + 75);
-                car.dist = 13;
+                car.dist = 8.5;
                 car.pitchDeg = -15;
                 rngDist.value = Math.round(car.dist);
                 rngPitch.value = Math.round(car.pitchDeg);
@@ -1269,17 +1311,32 @@
             valDist.textContent = `${Math.round(car.dist)}m`;
         }, { passive: false });
 
+        function setCamPitch(nextPitch) {
+            car.pitchDeg = Math.min(20, Math.max(-85, nextPitch));
+            rngPitch.value = Math.round(car.pitchDeg);
+            valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
+        }
+
+        function setCamDist(nextDist) {
+            car.dist = Math.min(120, Math.max(4, nextDist));
+            rngDist.value = Math.round(car.dist);
+            valDist.textContent = `${Math.round(car.dist)}m`;
+        }
+
+        function isUiOverlayTarget(target) {
+            return !!(target && target.closest && target.closest('#hud, #joyBase, #pedalGroup, #status'));
+        }
+
+        // Desktop: right-click drag to orbit & tilt camera freely
         let isRightDragging = false;
         let lastDragX = 0;
         let lastDragY = 0;
         window.addEventListener('contextmenu', (e) => {
-            if (!car.active) return;
-            if (e.target.closest('#hud')) return;
+            if (!car.active || isUiOverlayTarget(e.target)) return;
             e.preventDefault();
         });
         window.addEventListener('mousedown', (e) => {
-            if (!car.active || e.button !== 2) return;
-            if (e.target.closest('#hud')) return;
+            if (!car.active || e.button !== 2 || isUiOverlayTarget(e.target)) return;
             isRightDragging = true;
             lastDragX = e.clientX;
             lastDragY = e.clientY;
@@ -1292,13 +1349,78 @@
             lastDragX = e.clientX;
             lastDragY = e.clientY;
             car.camYawOffset += dx * 0.008;
-            car.pitchDeg = Math.min(-4, Math.max(-78, car.pitchDeg + dy * 0.25));
-            rngPitch.value = Math.round(car.pitchDeg);
-            valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
+            setCamPitch(car.pitchDeg + dy * 0.28);
         });
         window.addEventListener('mouseup', (e) => {
             if (e.button === 2) isRightDragging = false;
         });
+
+        // Mobile: 1-finger drag on map to orbit & tilt, 2-finger pinch to zoom
+        const vmapEl = document.getElementById('vmap');
+        const camTouches = new Map();
+        let lastPinchDist = null;
+        let lastCamTouchX = 0;
+        let lastCamTouchY = 0;
+
+        vmapEl.addEventListener('touchstart', (e) => {
+            if (!car.active || isUiOverlayTarget(e.target)) return;
+            for (const t of e.changedTouches) {
+                camTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+            }
+            if (camTouches.size === 1) {
+                const p = Array.from(camTouches.values())[0];
+                lastCamTouchX = p.x;
+                lastCamTouchY = p.y;
+                lastPinchDist = null;
+            } else if (camTouches.size >= 2) {
+                const pts = Array.from(camTouches.values());
+                lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        vmapEl.addEventListener('touchmove', (e) => {
+            if (!car.active || camTouches.size === 0) return;
+            for (const t of e.changedTouches) {
+                if (camTouches.has(t.identifier)) {
+                    camTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+                }
+            }
+            if (camTouches.size === 1) {
+                const p = Array.from(camTouches.values())[0];
+                const dx = p.x - lastCamTouchX;
+                const dy = p.y - lastCamTouchY;
+                lastCamTouchX = p.x;
+                lastCamTouchY = p.y;
+                car.camYawOffset += dx * 0.009;
+                setCamPitch(car.pitchDeg + dy * 0.30);
+            } else if (camTouches.size >= 2) {
+                const pts = Array.from(camTouches.values());
+                const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                if (lastPinchDist !== null && lastPinchDist > 8) {
+                    const delta = lastPinchDist - d;
+                    setCamDist(car.dist + delta * 0.16);
+                }
+                lastPinchDist = d;
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        const endCamTouch = (e) => {
+            for (const t of e.changedTouches) {
+                camTouches.delete(t.identifier);
+            }
+            if (camTouches.size === 1) {
+                const p = Array.from(camTouches.values())[0];
+                lastCamTouchX = p.x;
+                lastCamTouchY = p.y;
+                lastPinchDist = null;
+            } else if (camTouches.size === 0) {
+                lastPinchDist = null;
+            }
+        };
+        vmapEl.addEventListener('touchend', endCamTouch, { passive: true });
+        vmapEl.addEventListener('touchcancel', endCamTouch, { passive: true });
 
         const keys = {};
         window.addEventListener('keydown', (e) => {
@@ -1750,13 +1872,13 @@
 
                     const camHeading = car.heading + car.camYawOffset;
                     const s = Math.sin(camHeading), c = Math.cos(camHeading);
-                    const pitchRad = Cesium.Math.toRadians(Math.min(-4, Math.max(-65, car.pitchDeg)));
-                    const followDist = Math.max(3.5, Math.min(28, car.dist));
+                    const pitchRad = Cesium.Math.toRadians(Math.min(20, Math.max(-85, car.pitchDeg)));
+                    const followDist = Math.max(2.8, Math.min(18, car.dist));
                     const horiz = followDist * Math.cos(pitchRad);
-                    const vert = Math.max(1.8, followDist * Math.sin(-pitchRad) + 1.5);
+                    const vert = Math.max(1.2, followDist * Math.sin(-pitchRad) + 1.2);
                     const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
                     const cLat = car.lat - (c * horiz) / M_PER_DEG_LAT;
-                    const cAlt = Math.max(car.h + car.walkY + vert, sampleGround(cLon, cLat) + 1.6);
+                    const cAlt = Math.max(car.h + car.walkY + vert, sampleGround(cLon, cLat) + 1.2);
                     cam.setView({
                         destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
                         orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
@@ -1806,7 +1928,7 @@
 
                     const camHeading = car.heading + car.camYawOffset;
                     const s = Math.sin(camHeading), c = Math.cos(camHeading);
-                    const pitchRad = Cesium.Math.toRadians(Math.min(-4, Math.max(-65, car.pitchDeg)));
+                    const pitchRad = Cesium.Math.toRadians(Math.min(20, Math.max(-85, car.pitchDeg)));
                     const followDist = Math.max(6, Math.min(48, car.dist));
                     const horiz = followDist * Math.cos(pitchRad);
                     const vert = Math.max(2.0, followDist * Math.sin(-pitchRad) + 1.0);
