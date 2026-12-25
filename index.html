@@ -365,7 +365,7 @@
                     <div class="search-row">
                         <input id="searchInput" type="text" placeholder="장소·주소 검색 (예: 홍대입구, 전주 한옥마을)" autocomplete="off" />
                         <button onclick="doSearch()">검색</button>
-                        <button id="btnPresets" onclick="togglePresets()" style="background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);">주요 명소 50 ▾</button>
+                        <button id="btnPresets" onclick="togglePresets()" style="background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);">주요 명소 100 ▾</button>
                     </div>
                 </div>
                 <div class="btns">
@@ -379,18 +379,21 @@
                 </div>
                 <div id="sliders" style="display:none;margin:8px auto 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.14);grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;font-size:11.5px;color:#e2e8f0;max-width:340px;">
                     <label for="rngDist">줌 / 거리</label>
-                    <input id="rngDist" type="range" min="6" max="120" step="1" value="16" oninput="updateCamSliders()" />
-                    <span id="valDist" style="min-width:38px;text-align:right;">16m</span>
+                    <input id="rngDist" type="range" min="2.5" max="120" step="0.5" value="16" oninput="updateCamSliders()" />
+                    <span id="valDist" style="min-width:42px;text-align:right;">16m</span>
 
                     <label for="rngPitch">카메라 각도</label>
                     <input id="rngPitch" type="range" min="-85" max="20" step="1" value="-22" oninput="updateCamSliders()" />
-                    <span id="valPitch" style="min-width:38px;text-align:right;">-22°</span>
+                    <span id="valPitch" style="min-width:42px;text-align:right;">-22°</span>
 
-                    <label for="rngScale">차량 배율</label>
-                    <input id="rngScale" type="range" min="0.8" max="3.0" step="0.1" value="1.2" oninput="updateCamSliders()" />
-                    <span id="valScale" style="min-width:38px;text-align:right;">1.2×</span>
+                    <label for="rngScale" class="car-only-slider">차량 배율</label>
+                    <input id="rngScale" class="car-only-slider" type="range" min="0.8" max="3.0" step="0.1" value="1.2" oninput="updateCamSliders()" />
+                    <span id="valScale" class="car-only-slider" style="min-width:42px;text-align:right;">1.2×</span>
                 </div>
-                <div class="credit-line">Car models: MIT License © 2026 drcollect · Map: V-World</div>
+                <div class="credit-line">
+                    <span id="cacheInfo">지역 캐시: 준비 중</span> · <a href="#" onclick="clearTileCache(event)" style="color:#93c5fd;text-decoration:none;">캐시 비우기</a>
+                    <span style="opacity:.5;"> | </span>Car models: MIT License © 2026 drcollect · Map: V-World
+                </div>
             </div>
         </div>
     </div>
@@ -426,8 +429,9 @@
         const btnBrakeEl = document.getElementById('btnBrake');
 
         const LANDMARKS = {
-            // 서울 (10)
+            // 서울 (20)
             gwanghwamun:       { region: '서울', name: '광화문·세종대로', lon: 126.9769, lat: 37.5720, headingDeg: 180 },
+            bugak_skyway:      { region: '서울', name: '북악스카이웨이', lon: 126.9806, lat: 37.6016, headingDeg: 135 },
             gangnam:           { region: '서울', name: '강남 테헤란로', lon: 127.0276, lat: 37.4979, headingDeg: 90 },
             yeouido:           { region: '서울', name: '여의도 한강공원', lon: 126.9337, lat: 37.5268, headingDeg: 110 },
             jamsil:            { region: '서울', name: '잠실 롯데타워', lon: 127.1025, lat: 37.5133, headingDeg: 0 },
@@ -437,7 +441,16 @@
             hongdae:           { region: '서울', name: '홍대입구', lon: 126.9245, lat: 37.5568, headingDeg: 45 },
             ddp:               { region: '서울', name: '동대문 DDP', lon: 127.0095, lat: 37.5665, headingDeg: 90 },
             olympicpark:       { region: '서울', name: '올림픽공원', lon: 127.1215, lat: 37.5209, headingDeg: 270 },
-            // 경기·인천 (8)
+            bukchon:           { region: '서울', name: '북촌 한옥마을', lon: 126.9849, lat: 37.5826, headingDeg: 180 },
+            cheonggyecheon:    { region: '서울', name: '청계천 광장', lon: 126.9779, lat: 37.5691, headingDeg: 90 },
+            myeongdong:        { region: '서울', name: '명동성당', lon: 126.9873, lat: 37.5632, headingDeg: 0 },
+            itaewon:           { region: '서울', name: '이태원·해방촌', lon: 126.9945, lat: 37.5345, headingDeg: 90 },
+            seongsu:           { region: '서울', name: '성수동 서울숲', lon: 127.0374, lat: 37.5444, headingDeg: 180 },
+            coex:              { region: '서울', name: '삼성동 코엑스', lon: 127.0592, lat: 37.5125, headingDeg: 0 },
+            worldcup_park:     { region: '서울', name: '상암 하늘공원', lon: 126.8856, lat: 37.5681, headingDeg: 180 },
+            cheongwadae:       { region: '서울', name: '청와대·경복궁', lon: 126.9770, lat: 37.5866, headingDeg: 180 },
+            nodeul_island:     { region: '서울', name: '한강 노들섬', lon: 126.9579, lat: 37.5177, headingDeg: 90 },
+            // 경기·인천 (16)
             songdo:            { region: '경기·인천', name: '인천 송도', lon: 126.6400, lat: 37.3924, headingDeg: 135 },
             incheon_airport:   { region: '경기·인천', name: '인천국제공항', lon: 126.4505, lat: 37.4602, headingDeg: 270 },
             incheon_bridge:    { region: '경기·인천', name: '인천대교', lon: 126.5570, lat: 37.4160, headingDeg: 120 },
@@ -446,7 +459,15 @@
             heyri:             { region: '경기·인천', name: '파주 헤이리', lon: 126.6976, lat: 37.7897, headingDeg: 90 },
             ilsan_lake:        { region: '경기·인천', name: '일산 호수공원', lon: 126.7660, lat: 37.6558, headingDeg: 180 },
             gapyeong_nami:     { region: '경기·인천', name: '가평 남이섬', lon: 127.5256, lat: 37.7913, headingDeg: 180 },
-            // 강원 (7)
+            wolmido:           { region: '경기·인천', name: '인천 월미도', lon: 126.5979, lat: 37.4754, headingDeg: 270 },
+            ganghwa_dongmak:   { region: '경기·인천', name: '강화 동막해변', lon: 126.4566, lat: 37.5906, headingDeg: 180 },
+            namhansanseong:    { region: '경기·인천', name: '남한산성', lon: 127.1816, lat: 37.4788, headingDeg: 270 },
+            yangpyeong_dumul:  { region: '경기·인천', name: '양평 두물머리', lon: 127.3168, lat: 37.5335, headingDeg: 180 },
+            pocheon_art:       { region: '경기·인천', name: '포천 아트밸리', lon: 127.2367, lat: 37.9261, headingDeg: 180 },
+            imjingak:          { region: '경기·인천', name: '파주 임진각', lon: 126.7405, lat: 37.8894, headingDeg: 0 },
+            siheung_oido:      { region: '경기·인천', name: '시흥 오이도', lon: 126.6881, lat: 37.3455, headingDeg: 270 },
+            gapyeong_petite:   { region: '경기·인천', name: '가평 쁘띠프랑스', lon: 127.4906, lat: 37.7153, headingDeg: 180 },
+            // 강원 (14)
             gangneung_gyeongpo:{ region: '강원', name: '강릉 경포대', lon: 128.9080, lat: 37.7955, headingDeg: 135 },
             sokcho_beach:      { region: '강원', name: '속초해변', lon: 128.6030, lat: 38.1904, headingDeg: 180 },
             seoraksan:         { region: '강원', name: '설악산 케이블카', lon: 128.4860, lat: 38.1725, headingDeg: 225 },
@@ -454,21 +475,40 @@
             pyeongchang_daegw: { region: '강원', name: '대관령 양떼목장', lon: 128.7536, lat: 37.6889, headingDeg: 90 },
             jeongdongjin:      { region: '강원', name: '정동진', lon: 129.0345, lat: 37.6908, headingDeg: 180 },
             yangyang_surf:     { region: '강원', name: '양양 서피비치', lon: 128.7365, lat: 38.0372, headingDeg: 160 },
-            // 충청·대전·세종 (6)
+            gangneung_anmok:   { region: '강원', name: '강릉 안목커피거리', lon: 128.9476, lat: 37.7728, headingDeg: 135 },
+            samcheok_jangho:   { region: '강원', name: '삼척 장호항', lon: 129.3186, lat: 37.2877, headingDeg: 90 },
+            donghae_chuam:     { region: '강원', name: '동해 추암촛대바위', lon: 129.1597, lat: 37.4793, headingDeg: 90 },
+            wonju_sogeumsan:   { region: '강원', name: '원주 소금산출렁다리', lon: 127.8318, lat: 37.3672, headingDeg: 180 },
+            inje_birch:        { region: '강원', name: '인제 자작나무숲', lon: 128.2039, lat: 37.9978, headingDeg: 90 },
+            jeongseon_byeongb: { region: '강원', name: '정선 병방치스카이워크', lon: 128.6406, lat: 37.3728, headingDeg: 180 },
+            goseong_tongil:    { region: '강원', name: '고성 통일전망대', lon: 128.4192, lat: 38.5844, headingDeg: 0 },
+            // 충청·대전·세종 (12)
             daejeon_expo:      { region: '충청·대전·세종', name: '대전 엑스포다리', lon: 127.3860, lat: 36.3751, headingDeg: 0 },
             sejong_lake:       { region: '충청·대전·세종', name: '세종 호수공원', lon: 127.2720, lat: 36.4988, headingDeg: 90 },
             gongju_gongs:      { region: '충청·대전·세종', name: '공주 공산성', lon: 127.1264, lat: 36.4631, headingDeg: 180 },
             danyang_dodam:     { region: '충청·대전·세종', name: '단양 도담삼봉', lon: 128.3446, lat: 37.0014, headingDeg: 180 },
             taean_anmyeon:     { region: '충청·대전·세종', name: '태안 꽃지해수욕장', lon: 126.3324, lat: 36.4982, headingDeg: 270 },
             cheonan_indep:     { region: '충청·대전·세종', name: '천안 독립기념관', lon: 127.2233, lat: 36.7834, headingDeg: 0 },
-            // 전라·광주 (6)
+            daecheon_beach:    { region: '충청·대전·세종', name: '보령 대천해수욕장', lon: 126.5162, lat: 36.3056, headingDeg: 270 },
+            buyeo_gungnam:     { region: '충청·대전·세종', name: '부여 궁남지', lon: 126.9125, lat: 36.2703, headingDeg: 180 },
+            chungju_lake:      { region: '충청·대전·세종', name: '충주호·활옥동굴', lon: 127.9912, lat: 36.9934, headingDeg: 90 },
+            jecheon_cheongp:   { region: '충청·대전·세종', name: '제천 청풍호반', lon: 128.1726, lat: 37.0011, headingDeg: 180 },
+            cheongju_suamgol:  { region: '충청·대전·세종', name: '청주 수암골·대청댐', lon: 127.4926, lat: 36.6487, headingDeg: 270 },
+            yesan_yedang:      { region: '충청·대전·세종', name: '예산 예당호 출렁다리', lon: 126.8266, lat: 36.6339, headingDeg: 90 },
+            // 전라·광주 (12)
             yeosu:             { region: '전라·광주', name: '여수 돌산대교', lon: 127.7347, lat: 34.7310, headingDeg: 180 },
             jeonju_hanok:      { region: '전라·광주', name: '전주 한옥마을', lon: 127.1526, lat: 35.8152, headingDeg: 90 },
             suncheon_bay:      { region: '전라·광주', name: '순천만국가정원', lon: 127.5096, lat: 34.9286, headingDeg: 180 },
             damyang_meta:      { region: '전라·광주', name: '담양 메타세쿼이아', lon: 127.0156, lat: 35.3243, headingDeg: 60 },
             mokpo_marine:      { region: '전라·광주', name: '목포 해상케이블카', lon: 126.3728, lat: 34.7875, headingDeg: 225 },
             gwangju_acc:       { region: '전라·광주', name: '광주 아시아문화전당', lon: 126.9204, lat: 35.1469, headingDeg: 90 },
-            // 경상·부산·대구·울산 (8)
+            gunsan_gogunsan:   { region: '전라·광주', name: '군산 선유도·고군산', lon: 126.4170, lat: 35.8114, headingDeg: 270 },
+            boseong_greentea:  { region: '전라·광주', name: '보성 녹차밭', lon: 127.0802, lat: 34.7186, headingDeg: 180 },
+            namwon_gwanghan:   { region: '전라·광주', name: '남원 광한루원', lon: 127.3792, lat: 35.4032, headingDeg: 180 },
+            wando_tower:       { region: '전라·광주', name: '완도타워·다도해', lon: 126.7478, lat: 34.3168, headingDeg: 180 },
+            haenam_ttangkkeut: { region: '전라·광주', name: '해남 땅끝마을', lon: 126.5313, lat: 34.2943, headingDeg: 180 },
+            buan_chaeseok:     { region: '전라·광주', name: '부안 채석강', lon: 126.4702, lat: 35.6248, headingDeg: 270 },
+            // 경상·부산·대구·울산 (16)
             haeundae:          { region: '경상·부산·대구·울산', name: '부산 해운대', lon: 129.1604, lat: 35.1587, headingDeg: 65 },
             gwangan:           { region: '경상·부산·대구·울산', name: '부산 광안대교', lon: 129.1243, lat: 35.1462, headingDeg: 50 },
             busan_gamcheon:    { region: '경상·부산·대구·울산', name: '부산 감천문화마을', lon: 129.0105, lat: 35.0975, headingDeg: 180 },
@@ -477,12 +517,25 @@
             gyeongju_bulguk:   { region: '경상·부산·대구·울산', name: '경주 불국사', lon: 129.3321, lat: 35.7898, headingDeg: 90 },
             daegu_suseong:     { region: '경상·부산·대구·울산', name: '대구 수성못', lon: 128.6177, lat: 35.8286, headingDeg: 90 },
             ulsan_ganjeol:     { region: '경상·부산·대구·울산', name: '울산 간절곶', lon: 129.3605, lat: 35.3591, headingDeg: 90 },
-            // 제주 (5)
+            busan_oryukdo:     { region: '경상·부산·대구·울산', name: '부산 오륙도 스카이워크', lon: 129.1229, lat: 35.1009, headingDeg: 135 },
+            busan_taejongdae:  { region: '경상·부산·대구·울산', name: '부산 태종대', lon: 129.0875, lat: 35.0522, headingDeg: 180 },
+            tongyeong_cable:   { region: '경상·부산·대구·울산', name: '통영 미륵산·강구안', lon: 128.4264, lat: 34.8442, headingDeg: 180 },
+            geoje_wind:        { region: '경상·부산·대구·울산', name: '거제 바람의언덕', lon: 128.6647, lat: 34.7448, headingDeg: 135 },
+            namhae_german:     { region: '경상·부산·대구·울산', name: '남해 독일마을', lon: 128.0439, lat: 34.7966, headingDeg: 135 },
+            pohang_homigot:    { region: '경상·부산·대구·울산', name: '포항 호미곶', lon: 129.5688, lat: 36.0771, headingDeg: 90 },
+            andong_hahoe:      { region: '경상·부산·대구·울산', name: '안동 하회마을', lon: 128.5180, lat: 36.5390, headingDeg: 270 },
+            daegu_palgong:     { region: '경상·부산·대구·울산', name: '대구 팔공산 갓바위', lon: 128.7277, lat: 35.9735, headingDeg: 180 },
+            // 제주 (10)
             jeju:              { region: '제주', name: '제주 애월해안', lon: 126.3292, lat: 33.4628, headingDeg: 250 },
             jeju_seongsan:     { region: '제주', name: '성산일출봉', lon: 126.9425, lat: 33.4584, headingDeg: 90 },
             jeju_hallasan:     { region: '제주', name: '한라산 1100고지', lon: 126.4623, lat: 33.3578, headingDeg: 180 },
             jeju_jungmun:      { region: '제주', name: '중문관광단지', lon: 126.4146, lat: 33.2498, headingDeg: 180 },
             jeju_udo:          { region: '제주', name: '우도', lon: 126.9535, lat: 33.5043, headingDeg: 0 },
+            jeju_hyeopjae:     { region: '제주', name: '제주 협재해수욕장', lon: 126.2397, lat: 33.3941, headingDeg: 270 },
+            jeju_hamdeok:      { region: '제주', name: '제주 함덕해수욕장', lon: 126.6694, lat: 33.5431, headingDeg: 0 },
+            jeju_seopjikoji:   { region: '제주', name: '제주 섭지코지', lon: 126.9296, lat: 33.4243, headingDeg: 90 },
+            jeju_yongduam:     { region: '제주', name: '제주 용두암', lon: 126.5120, lat: 33.5162, headingDeg: 0 },
+            jeju_cheonjiyeon:  { region: '제주', name: '서귀포 천지연·새연교', lon: 126.5597, lat: 33.2412, headingDeg: 180 },
         };
 
         (function renderPresetMenu() {
@@ -578,10 +631,23 @@
             let h = scene.globe.getHeight(carto);
             if (typeof h !== 'number' || !isFinite(h)) h = car.h;
             if (typeof scene.sampleHeight === 'function') {
+                const walkPrim = extraModels && extraModels.walkPrimitive;
+                const prevWalkShow = walkPrim ? walkPrim.show : false;
                 try {
                     const exclude = [];
                     if (car.entity) exclude.push(car.entity);
                     if (car.shadow) exclude.push(car.shadow);
+                    if (extraModels) {
+                        if (walkPrim) {
+                            exclude.push(walkPrim);
+                            walkPrim.show = false;
+                        }
+                        if (extraModels.walkShadow) exclude.push(extraModels.walkShadow);
+                        if (extraModels.walkParts && extraModels.walkParts.length) exclude.push(...extraModels.walkParts);
+                        if (extraModels.droneEntity) exclude.push(extraModels.droneEntity);
+                        if (extraModels.droneShadow) exclude.push(extraModels.droneShadow);
+                        if (extraModels.droneParts && extraModels.droneParts.length) exclude.push(...extraModels.droneParts);
+                    }
                     const mh = scene.sampleHeight(carto, exclude);
                     if (typeof mh === 'number' && isFinite(mh) && mh > h) {
                         // Snap onto bridge decks & overpasses while ignoring sudden tall building roofs
@@ -590,7 +656,10 @@
                             h = mh;
                         }
                     }
-                } catch (_) {}
+                } catch (_) {
+                } finally {
+                    if (walkPrim) walkPrim.show = prevWalkShow;
+                }
             }
             return h;
         }
@@ -952,11 +1021,15 @@
             }
         }
 
+        function formatDistLabel(d) {
+            return d < 10 ? `${d.toFixed(1)}m` : `${Math.round(d)}m`;
+        }
+
         function updateCamSliders() {
             car.dist = parseFloat(rngDist.value);
             car.pitchDeg = parseFloat(rngPitch.value);
             car.scale = parseFloat(rngScale.value);
-            valDist.textContent = `${Math.round(car.dist)}m`;
+            valDist.textContent = formatDistLabel(car.dist);
             valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
             valScale.textContent = `${car.scale.toFixed(1)}×`;
             if (car.entity && car.entity.model) car.entity.model.scale = car.scale;
@@ -986,6 +1059,8 @@
             car.camYawOffset = 0;
             car.speed = 0;
             car.roll = 0;
+            car.walkY = 0;
+            car.walkVy = 0;
             car.h = sampleGround(car.lon, car.lat);
             if (!car.active) toggleCar();
         }
@@ -998,14 +1073,14 @@
             if (panelCollapsed) {
                 searchResults.style.display = 'none';
                 presetMenu.style.display = 'none';
-                btnPresets.textContent = '주요 명소 50 ▾';
+                btnPresets.textContent = '주요 명소 100 ▾';
             }
         }
 
         function togglePresets() {
             const open = presetMenu.style.display === 'block';
             presetMenu.style.display = open ? 'none' : 'block';
-            btnPresets.textContent = open ? '주요 명소 50 ▾' : '주요 명소 50 ▴';
+            btnPresets.textContent = open ? '주요 명소 100 ▾' : '주요 명소 100 ▴';
             if (!open) searchResults.style.display = 'none';
         }
 
@@ -1013,11 +1088,40 @@
             const p = LANDMARKS[key];
             if (!p) return;
             presetMenu.style.display = 'none';
-            btnPresets.textContent = '주요 명소 50 ▾';
+            btnPresets.textContent = '주요 명소 100 ▾';
             jumpToPlace(p.lon, p.lat, p.name, p.headingDeg || 0);
         }
 
+        const SEARCH_CACHE_KEY = 'race_vw_search_cache_v1';
+        const SEARCH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+        function readSearchCache(key) {
+            try {
+                const raw = localStorage.getItem(SEARCH_CACHE_KEY);
+                if (!raw) return null;
+                const map = JSON.parse(raw);
+                const entry = map && map[key];
+                if (entry && (Date.now() - entry.t) < SEARCH_CACHE_TTL_MS) return entry.d;
+            } catch (_) {}
+            return null;
+        }
+        function writeSearchCache(key, data) {
+            try {
+                const raw = localStorage.getItem(SEARCH_CACHE_KEY);
+                const map = raw ? JSON.parse(raw) : {};
+                const keys = Object.keys(map);
+                if (keys.length >= 100) {
+                    keys.sort((a, b) => (map[a].t || 0) - (map[b].t || 0));
+                    keys.slice(0, 20).forEach((k) => delete map[k]);
+                }
+                map[key] = { t: Date.now(), d: data };
+                localStorage.setItem(SEARCH_CACHE_KEY, JSON.stringify(map));
+            } catch (_) {}
+        }
+
         function jsonpSearch(type, category, query) {
+            const cacheKey = `${type}|${category || ''}|${query.trim().toLowerCase()}`;
+            const cached = readSearchCache(cacheKey);
+            if (cached) return Promise.resolve(cached);
             return new Promise((resolve, reject) => {
                 const cbName = 'vwSearchCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
                 const params = new URLSearchParams({
@@ -1048,6 +1152,7 @@
                 }
                 window[cbName] = (data) => {
                     cleanup();
+                    writeSearchCache(cacheKey, data);
                     resolve(data);
                 };
                 script.onerror = () => {
@@ -1135,7 +1240,7 @@
             panelTitle.textContent = `${label} · 3D 드라이브`;
             searchResults.style.display = 'none';
             presetMenu.style.display = 'none';
-            btnPresets.textContent = '주요 명소 50 ▾';
+            btnPresets.textContent = '주요 명소 100 ▾';
             searchInput.blur();
 
             const headingRad = Cesium.Math.toRadians(headingDeg);
@@ -1146,6 +1251,8 @@
             car.camYawOffset = 0;
             car.speed = 0;
             car.roll = 0;
+            car.walkY = 0;
+            car.walkVy = 0;
             const initialGround = sampleGround(lon, lat);
             car.h = isFinite(initialGround) ? initialGround : 31;
 
@@ -1178,7 +1285,7 @@
             } else if (e.key === 'Escape') {
                 searchResults.style.display = 'none';
                 presetMenu.style.display = 'none';
-                btnPresets.textContent = '주요 명소 50 ▾';
+                btnPresets.textContent = '주요 명소 100 ▾';
                 searchInput.blur();
             }
             e.stopPropagation();
@@ -1188,7 +1295,7 @@
             if (!e.target.closest('.search-wrap')) {
                 searchResults.style.display = 'none';
                 presetMenu.style.display = 'none';
-                btnPresets.textContent = '주요 명소 50 ▾';
+                btnPresets.textContent = '주요 명소 100 ▾';
             }
         });
 
@@ -1219,6 +1326,27 @@
                 btnGasEl.style.borderColor = 'rgba(134, 239, 172, .6)';
                 if (joyHintEl) joyHintEl.textContent = 'A/D · ←/→ 조향';
             }
+        }
+
+        function isCurrentFpv() {
+            return (car.mode === 'car' && CAM_PRESETS[car.camMode].fpv) || (car.mode === 'walk' && !!car.walkFpv);
+        }
+
+        function getDistBounds() {
+            if (car.mode === 'walk') return { min: 2.5, max: 80 };
+            return { min: 5, max: 120 };
+        }
+
+        function syncCameraSlidersVisibility() {
+            const showSliders = car.active && !isCurrentFpv();
+            slidersEl.style.display = showSliders ? 'grid' : 'none';
+            const bounds = getDistBounds();
+            rngDist.min = String(bounds.min);
+            rngDist.max = String(bounds.max);
+            const showCarScale = car.mode === 'car';
+            slidersEl.querySelectorAll('.car-only-slider').forEach((el) => {
+                el.style.display = showCarScale ? '' : 'none';
+            });
         }
 
         function setMode(newMode) {
@@ -1255,7 +1383,7 @@
             btnCam.style.display = (isCar || isWalkMode) ? '' : 'none';
             btnRot.style.display = isCar ? '' : 'none';
             btnReset.style.display = car.active ? '' : 'none';
-            slidersEl.style.display = isCar ? 'grid' : 'none';
+            syncCameraSlidersVisibility();
 
             updateTouchButtonLabels();
 
@@ -1263,28 +1391,26 @@
                 btnCam.textContent = `시점: ${CAM_PRESETS[car.camMode].name} (V)`;
                 car.h = sampleGround(car.lon, car.lat);
                 if (prevMode !== 'car') { car.dist = 16; car.pitchDeg = -22; }
-                hintEl.textContent = 'W/↑ 가속 · S/↓ 브레이크/후진 · A/D·←/→ 조향 · Shift 부스트 · Space 급정지 · C 차종 · V 시점';
+                setCamDist(car.dist);
+                setCamPitch(car.pitchDeg);
+                hintEl.textContent = 'W/S 가속·후진 · A/D 조향 · 드래그: 시점 회전/각도 · 휠: 줌 · 더블클릭: 정면 · V 시점';
             } else if (target === 'walk') {
                 car.h = sampleGround(car.lon, car.lat);
                 car.dist = 5.5;
                 car.pitchDeg = car.walkFpv ? -4 : -14;
                 btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
-                rngDist.value = Math.round(car.dist);
-                rngPitch.value = Math.round(car.pitchDeg);
-                valDist.textContent = `${Math.round(car.dist)}m`;
-                valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
-                hintEl.textContent = 'W/↑·S/↓ 걷기 · A/D·←/→ 회전 · Shift 달리기 · Space 점프 · V 1인칭/3인칭';
+                setCamDist(car.dist);
+                setCamPitch(car.pitchDeg);
+                hintEl.textContent = 'W/S 걷기 · A/D 회전 · Shift 달리기 · Space 점프 · 드래그: 시점 · 휠: 줌 · V 1/3인칭';
             } else if (target === 'plane') {
                 const g = sampleGround(car.lon, car.lat);
                 car.h = isFinite(g) ? g : car.h;
                 car.planeAlt = Math.max(car.h + 75, prevMode === 'plane' ? car.planeAlt : car.h + 75);
-                car.dist = 8.5;
+                car.dist = 10;
                 car.pitchDeg = -15;
-                rngDist.value = Math.round(car.dist);
-                rngPitch.value = Math.round(car.pitchDeg);
-                valDist.textContent = `${Math.round(car.dist)}m`;
-                valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
-                hintEl.textContent = 'W/↑·S/↓ 비행 · A/D·←/→ 선회 · E 상승 · Q 하강 · Shift 고속';
+                setCamDist(car.dist);
+                setCamPitch(car.pitchDeg);
+                hintEl.textContent = 'W/S 비행 · A/D 선회 · E 상승 · Q 하강 · 드래그: 시점 회전/각도 · 휠: 줌';
             } else {
                 hintEl.textContent = '드래그: 이동 · 휠: 줌 · 차량/걷기/비행기 버튼을 눌러 시작하세요 · B: 모드 전환';
                 statusEl.textContent = `자유 시점 · ${currentPlace.name} (${car.lon.toFixed(4)}, ${car.lat.toFixed(4)})`;
@@ -1303,10 +1429,10 @@
                 car.walkFpv = !car.walkFpv;
                 car.camYawOffset = 0;
                 car.pitchDeg = car.walkFpv ? -4 : -14;
-                rngPitch.value = Math.round(car.pitchDeg);
-                valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
+                setCamPitch(car.pitchDeg);
                 btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
                 updateEntityVisibility();
+                syncCameraSlidersVisibility();
                 return;
             }
             car.camMode = (car.camMode + 1) % CAM_PRESETS.length;
@@ -1314,13 +1440,10 @@
             const p = CAM_PRESETS[car.camMode];
             btnCam.textContent = `시점: ${p.name} (V)`;
             if (!p.fpv) {
-                car.dist = p.dist;
-                car.pitchDeg = p.pitch;
-                rngDist.value = p.dist;
-                rngPitch.value = p.pitch;
-                valDist.textContent = `${p.dist}m`;
-                valPitch.textContent = `${p.pitch}°`;
+                setCamDist(p.dist);
+                setCamPitch(p.pitch);
             }
+            syncCameraSlidersVisibility();
         }
 
         function flyPreset(name) {
@@ -1343,12 +1466,10 @@
         }
 
         window.addEventListener('wheel', (e) => {
-            if (!car.active) return;
-            if (CAM_PRESETS[car.camMode].fpv) return;
+            if (!car.active || isCurrentFpv() || isUiOverlayTarget(e.target)) return;
             e.preventDefault();
-            car.dist = Math.min(120, Math.max(6, car.dist + Math.sign(e.deltaY) * Math.max(2, car.dist * 0.12)));
-            rngDist.value = Math.round(car.dist);
-            valDist.textContent = `${Math.round(car.dist)}m`;
+            const step = Math.max(0.8, car.dist * 0.12);
+            setCamDist(car.dist + Math.sign(e.deltaY) * step);
         }, { passive: false });
 
         function setCamPitch(nextPitch) {
@@ -1358,17 +1479,19 @@
         }
 
         function setCamDist(nextDist) {
-            car.dist = Math.min(120, Math.max(4, nextDist));
-            rngDist.value = Math.round(car.dist);
-            valDist.textContent = `${Math.round(car.dist)}m`;
+            const bounds = getDistBounds();
+            car.dist = Math.min(bounds.max, Math.max(bounds.min, nextDist));
+            rngDist.value = car.dist < 10 ? car.dist.toFixed(1) : String(Math.round(car.dist));
+            valDist.textContent = formatDistLabel(car.dist);
         }
 
         function isUiOverlayTarget(target) {
-            return !!(target && target.closest && target.closest('#hud, #joyBase, #pedalGroup, #status'));
+            return !!(target && target.closest && target.closest('#hud, #joyBase, #pedalGroup, #status, button, input, a, select, textarea'));
         }
 
-        // Desktop: right-click drag to orbit & tilt camera freely
-        let isRightDragging = false;
+        // Desktop: left-click or right-click drag on map canvas to orbit & tilt camera freely
+        let isCamDragging = false;
+        let camDragButton = -1;
         let lastDragX = 0;
         let lastDragY = 0;
         window.addEventListener('contextmenu', (e) => {
@@ -1376,14 +1499,16 @@
             e.preventDefault();
         });
         window.addEventListener('mousedown', (e) => {
-            if (!car.active || e.button !== 2 || isUiOverlayTarget(e.target)) return;
-            isRightDragging = true;
+            if (!car.active || (e.button !== 0 && e.button !== 2) || isUiOverlayTarget(e.target)) return;
+            if (e.button === 0 && e.target && e.target.tagName !== 'CANVAS') return;
+            isCamDragging = true;
+            camDragButton = e.button;
             lastDragX = e.clientX;
             lastDragY = e.clientY;
             e.preventDefault();
         });
         window.addEventListener('mousemove', (e) => {
-            if (!isRightDragging || !car.active) return;
+            if (!isCamDragging || !car.active) return;
             const dx = e.clientX - lastDragX;
             const dy = e.clientY - lastDragY;
             lastDragX = e.clientX;
@@ -1392,7 +1517,19 @@
             setCamPitch(car.pitchDeg + dy * 0.28);
         });
         window.addEventListener('mouseup', (e) => {
-            if (e.button === 2) isRightDragging = false;
+            if (isCamDragging && e.button === camDragButton) {
+                isCamDragging = false;
+                camDragButton = -1;
+            }
+        });
+        window.addEventListener('blur', () => {
+            isCamDragging = false;
+            camDragButton = -1;
+        });
+        window.addEventListener('dblclick', (e) => {
+            if (!car.active || isUiOverlayTarget(e.target)) return;
+            if (e.target && e.target.tagName !== 'CANVAS') return;
+            car.camYawOffset = 0;
         });
 
         // Mobile: 1-finger drag on map to orbit & tilt, 2-finger pinch to zoom
@@ -1929,7 +2066,7 @@
                     } else {
                         const s = Math.sin(camHeading), c = Math.cos(camHeading);
                         const pitchRad = Cesium.Math.toRadians(Math.min(20, Math.max(-85, car.pitchDeg)));
-                        const followDist = Math.max(2.8, Math.min(18, car.dist));
+                        const followDist = Math.max(2.5, Math.min(80, car.dist));
                         const horiz = followDist * Math.cos(pitchRad);
                         const vert = Math.max(1.2, followDist * Math.sin(-pitchRad) + 1.2);
                         const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
@@ -1942,14 +2079,15 @@
                     }
 
                     const kmh = Math.abs(fwd * moveSpeed * 3.6).toFixed(1);
-                    statusEl.textContent = `🚶 ${running ? '달리기' : '걷기'} (${car.walkFpv ? '1인칭' : '3인칭'}) · ${kmh} km/h · 방향 ${compassLabel(car.heading)}${car.walkY > 0.05 ? ' · 점프' : ''}`;
+                    const walkCamMeta = car.walkFpv ? '' : ` · 거리 ${formatDistLabel(car.dist)} · 각도 ${Math.round(car.pitchDeg)}°`;
+                    statusEl.textContent = `🚶 ${running ? '달리기' : '걷기'} (${car.walkFpv ? '1인칭' : '3인칭'}) · ${kmh} km/h · 방향 ${compassLabel(car.heading)}${walkCamMeta}${car.walkY > 0.05 ? ' · 점프' : ''}`;
                 } else if (car.mode === 'plane') {
                     // Right buttons: touchAccel = 상승, touchBrake = 하강
                     const boost = keys['ShiftLeft'] || keys['ShiftRight'];
                     let fwd = touchFwd;
                     if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
                     if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
-                    if (Math.abs(fwd) < 0.05 && !touchAccel && !touchBrake) fwd = 0.35;
+                    if (Math.abs(fwd) < 0.05) fwd = 0;
                     fwd = Math.max(-1, Math.min(1, fwd));
 
                     let turn = touchSteer;
@@ -1986,7 +2124,7 @@
                     const camHeading = car.heading + car.camYawOffset;
                     const s = Math.sin(camHeading), c = Math.cos(camHeading);
                     const pitchRad = Cesium.Math.toRadians(Math.min(20, Math.max(-85, car.pitchDeg)));
-                    const followDist = Math.max(6, Math.min(48, car.dist));
+                    const followDist = Math.max(5, Math.min(120, car.dist));
                     const horiz = followDist * Math.cos(pitchRad);
                     const vert = Math.max(2.0, followDist * Math.sin(-pitchRad) + 1.0);
                     const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
@@ -1999,7 +2137,7 @@
 
                     const agl = Math.max(0, Math.round(car.planeAlt - car.h));
                     const kmh = Math.abs(fwd * flySpeed * 3.6).toFixed(0);
-                    statusEl.textContent = `✈️ 드론 · ${kmh} km/h · 고도 ${agl}m · 방향 ${compassLabel(car.heading)}`;
+                    statusEl.textContent = `✈️ 드론 · ${kmh} km/h · 고도 ${agl}m · 방향 ${compassLabel(car.heading)} · 거리 ${formatDistLabel(car.dist)} · 각도 ${Math.round(car.pitchDeg)}°`;
                 } else {
                     sfx.update('free', 0);
                     const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 140 : 45) * dt;
@@ -2012,6 +2150,63 @@
                 }
             }
             requestAnimationFrame(tick);
+        }
+
+        function sendSwMessage(msg) {
+            return new Promise((resolve) => {
+                const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+                if (!sw) { resolve(null); return; }
+                const ch = new MessageChannel();
+                const timer = setTimeout(() => resolve(null), 2000);
+                ch.port1.onmessage = (ev) => {
+                    clearTimeout(timer);
+                    resolve(ev.data);
+                };
+                sw.postMessage(msg, [ch.port2]);
+            });
+        }
+
+        async function refreshCacheInfo() {
+            const el = document.getElementById('cacheInfo');
+            if (!el) return;
+            if (!('serviceWorker' in navigator)) {
+                el.textContent = '지역 캐시: 미지원 브라우저';
+                return;
+            }
+            const stats = await sendSwMessage({ type: 'GET_CACHE_STATS' });
+            if (!stats) {
+                el.textContent = '지역 캐시: 활성화 중';
+                return;
+            }
+            el.textContent = `지역 캐시: ${stats.entries.toLocaleString()}개 저장 · 재사용 ${stats.hits.toLocaleString()}회`;
+        }
+
+        async function clearTileCache(e) {
+            if (e) e.preventDefault();
+            try { localStorage.removeItem(SEARCH_CACHE_KEY); } catch (_) {}
+            const res = await sendSwMessage({ type: 'CLEAR_TILE_CACHE' });
+            if (res && res.ok) {
+                refreshCacheInfo();
+                statusEl.textContent = '🧹 저장된 지역 타일 캐시를 비웠습니다.';
+            } else if ('caches' in window) {
+                await caches.delete('vworld-tiles-v1').catch(() => {});
+                refreshCacheInfo();
+                statusEl.textContent = '🧹 저장된 지역 타일 캐시를 비웠습니다.';
+            }
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js', { scope: './' })
+                    .then(() => {
+                        setTimeout(refreshCacheInfo, 1500);
+                        setInterval(refreshCacheInfo, 8000);
+                    })
+                    .catch(() => {
+                        const el = document.getElementById('cacheInfo');
+                        if (el) el.textContent = '지역 캐시: HTTPS 필요';
+                    });
+            });
         }
 
         window.addEventListener('load', () => {
@@ -2031,9 +2226,10 @@
                     const scene = ws3d.viewer.scene;
                     scene.hdr = false;
                     if (scene.globe) {
-                        scene.globe.tileCacheSize = 2500;
+                        const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+                        scene.globe.tileCacheSize = isMobile ? 1400 : 3000;
                         scene.globe.preloadAncestors = true;
-                        scene.globe.preloadSiblings = true;
+                        scene.globe.preloadSiblings = false;
                         scene.globe.maximumScreenSpaceError = 2;
                     }
                     if (ws3d.viewer.camera && ws3d.viewer.camera.frustum) {
