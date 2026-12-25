@@ -185,6 +185,79 @@
             border-color: #93c5fd;
         }
 
+        #tourMenu {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: calc(100% + 8px);
+            background: rgba(15, 23, 42, .95);
+            border: 1px solid rgba(110, 231, 183, .35);
+            border-radius: 12px;
+            padding: 8px;
+            display: none;
+            z-index: 10002;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+        }
+
+        .tour-menu-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #6ee7b7;
+            padding: 2px 4px 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .tour-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 5px;
+        }
+
+        .tour-card {
+            text-align: left;
+            padding: 7px 9px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, .07);
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: #f8fafc;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            white-space: normal;
+        }
+
+        .tour-card:hover {
+            background: rgba(16, 185, 129, .28);
+            border-color: rgba(110, 231, 183, .6);
+        }
+
+        .tour-card.active {
+            background: rgba(16, 185, 129, .35);
+            border-color: #6ee7b7;
+        }
+
+        .tour-card-name {
+            font-size: 11.5px;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+
+        .tour-card-sub {
+            font-size: 10px;
+            color: #cbd5e1;
+            font-weight: 500;
+            line-height: 1.25;
+        }
+
+        @media (max-width: 520px) {
+            .tour-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .search-item {
             padding: 7px 10px;
             border-radius: 7px;
@@ -423,6 +496,152 @@
                 height: 118px;
             }
         }
+
+        /* Time-of-day & Weather atmospheric layers */
+        #envTint {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 500;
+            transition: background 0.6s ease, opacity 0.6s ease;
+        }
+
+        #weatherCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 501;
+        }
+
+        #envMenu {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: calc(100% + 8px);
+            background: rgba(15, 23, 42, .95);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(147, 197, 253, .32);
+            border-radius: 12px;
+            padding: 10px;
+            display: none;
+            z-index: 10003;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .58);
+            max-height: min(62vh, 430px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .env-sec-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #93c5fd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .env-sec-title:not(:first-child) {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, .10);
+        }
+
+        .env-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 5px;
+        }
+
+        .env-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+        }
+
+        .env-chip {
+            padding: 6px 5px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, .07);
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: #e2e8f0;
+            text-align: center;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .env-chip:hover {
+            background: rgba(59, 130, 246, .35);
+            border-color: rgba(147, 197, 253, .6);
+        }
+
+        .env-chip.active {
+            background: rgba(59, 130, 246, .55);
+            border-color: #93c5fd;
+            color: #ffffff;
+        }
+
+        .bgm-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 9px;
+            padding: 6px 8px;
+        }
+
+        .bgm-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .bgm-track-name {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bgm-track-sub {
+            font-size: 10px;
+            color: #94a3b8;
+            margin-top: 1px;
+        }
+
+        .bgm-ctrl-btn {
+            padding: 4px 7px;
+            font-size: 11px;
+            border-radius: 7px;
+            min-width: 28px;
+        }
+
+        .bgm-vol-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 7px;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+
+        .bgm-vol-row input[type="range"] {
+            flex: 1;
+        }
+
+        @media (max-width: 480px) {
+            .env-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
     </style>
     <script
         src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=6CB44A36-D6B0-307F-9C4E-362D34591A0D&domain=https://race.chatgpts.kr"></script>
@@ -430,13 +649,19 @@
 
 <body>
     <div id="vmap"></div>
+    <div id="envTint"></div>
+    <canvas id="weatherCanvas"></canvas>
     <div id="hud">
         <div class="panel">
+            <div id="tourMenu"></div>
+            <div id="envMenu"></div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div class="title" id="panelTitle">코리아 3D 드라이브</div>
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <button id="btnTour" onclick="toggleBugakTour()" style="padding:3px 8px;font-size:11px;background:rgba(16,185,129,.28);border-color:rgba(110,231,183,.5);">🚘 구경하기</button>
-                    <button id="btnTourLoop" onclick="toggleBugakLoop()" style="display:none;padding:3px 7px;font-size:11px;" title="도착 후 왕복 반복 주행">🔁 왕복 ON</button>
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                    <button id="btnTour" onclick="onTourBtnClick()" style="padding:3px 8px;font-size:11px;background:rgba(16,185,129,.28);border-color:rgba(110,231,183,.5);">🚘 구경하기 ▾</button>
+                    <button id="btnTourSwitch" onclick="toggleTourMenu()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(16,185,129,.22);border-color:rgba(110,231,183,.45);" title="다른 구경 코스 선택">코스 ▾</button>
+                    <button id="btnTourLoop" onclick="toggleBugakLoop()" style="display:none;padding:3px 7px;font-size:11px;" title="도착 후 왕복/순환 반복 주행">🔁 반복 ON</button>
+                    <button id="btnEnv" onclick="toggleEnvMenu()" style="padding:3px 8px;font-size:11px;background:rgba(99,102,241,.28);border-color:rgba(165,180,252,.5);" title="시간·날씨·배경음악 설정 (T/R/M)">☀️ 환경 ▾</button>
                     <button id="btnSound" onclick="toggleSound()" style="padding:3px 8px;font-size:11px;">🔊 소리</button>
                     <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
                 </div>
@@ -719,6 +944,7 @@
 
         let lastBridgeSampleAt = 0;
         let cachedBridgeLift = 0;
+        let bridgeMissCount = 0;
         let smoothCamAlt = null;
 
         function sampleGlobeHeight(lon, lat) {
@@ -735,11 +961,14 @@
             let globeH = scene.globe.getHeight(carto);
             if (typeof globeH !== 'number' || !isFinite(globeH)) globeH = car.h;
             const now = performance.now();
-            if (typeof scene.sampleHeight === 'function' && (forceFull || now - lastBridgeSampleAt >= 200)) {
+            const isBridgeCourse = typeof bugakTour !== 'undefined' && bugakTour.isBridgeMode();
+            const sampleInterval = isBridgeCourse ? 100 : 200;
+            if (typeof scene.sampleHeight === 'function' && (forceFull || now - lastBridgeSampleAt >= sampleInterval)) {
                 lastBridgeSampleAt = now;
                 const walkPrim = extraModels && extraModels.walkPrimitive;
                 const prevWalkShow = walkPrim ? walkPrim.show : false;
                 let nextLift = 0;
+                let hitSurface = false;
                 try {
                     const exclude = [];
                     if (car.entity) exclude.push(car.entity);
@@ -757,18 +986,29 @@
                     }
                     const mh = scene.sampleHeight(carto, exclude);
                     const minLift = car.mode === 'walk' ? 0.15 : 1.2;
+                    // Over water/marine bridges (globeH < 5m), allow snapping up to ~55m bridge decks safely
+                    const maxStepUp = (globeH < 5 || isBridgeCourse) ? 55 : 10;
                     if (typeof mh === 'number' && isFinite(mh) && mh > globeH + minLift) {
-                        // Snap onto sidewalks/bridge decks while ignoring steep terrain noise & tall building roofs
                         const stepUp = mh - car.h;
-                        if (stepUp < 10) {
+                        if (stepUp < maxStepUp) {
                             nextLift = mh - globeH;
+                            hitSurface = true;
                         }
                     }
                 } catch (_) {
                 } finally {
                     if (walkPrim) walkPrim.show = prevWalkShow;
                 }
-                cachedBridgeLift = nextLift;
+                if (hitSurface) {
+                    cachedBridgeLift = nextLift;
+                    bridgeMissCount = 0;
+                } else if (cachedBridgeLift > 3 && bridgeMissCount < 2) {
+                    // Hold elevated bridge deck height briefly across tiny pier/tile seams
+                    bridgeMissCount++;
+                } else {
+                    cachedBridgeLift = 0;
+                    bridgeMissCount = 0;
+                }
             }
             return globeH + cachedBridgeLift;
         }
@@ -1196,6 +1436,8 @@
                 searchResults.style.display = 'none';
                 presetMenu.style.display = 'none';
                 btnPresets.textContent = '주요 명소 100 ▾';
+                const em = document.getElementById('envMenu');
+                if (em) em.style.display = 'none';
             }
         }
 
@@ -1203,7 +1445,11 @@
             const open = presetMenu.style.display === 'block';
             presetMenu.style.display = open ? 'none' : 'block';
             btnPresets.textContent = open ? '주요 명소 100 ▾' : '주요 명소 100 ▴';
-            if (!open) searchResults.style.display = 'none';
+            if (!open) {
+                searchResults.style.display = 'none';
+                const em = document.getElementById('envMenu');
+                if (em) em.style.display = 'none';
+            }
         }
 
         function goLandmark(key) {
@@ -1421,6 +1667,14 @@
                 searchResults.style.display = 'none';
                 presetMenu.style.display = 'none';
                 btnPresets.textContent = '주요 명소 100 ▾';
+            }
+            if (!e.target.closest('#tourMenu, #btnTour, #btnTourSwitch')) {
+                const tm = document.getElementById('tourMenu');
+                if (tm) tm.style.display = 'none';
+            }
+            if (!e.target.closest('#envMenu, #btnEnv')) {
+                const em = document.getElementById('envMenu');
+                if (em) em.style.display = 'none';
             }
         });
 
@@ -1743,6 +1997,9 @@
                 if (e.code === 'KeyB') toggleCar();
                 if (e.code === 'KeyV' && car.active) cycleCam();
                 if (e.code === 'KeyC' && car.active) cycleCarType();
+                if (e.code === 'KeyT' && typeof envSystem !== 'undefined') envSystem.cycleLight();
+                if (e.code === 'KeyR' && typeof envSystem !== 'undefined') envSystem.cycleWeather();
+                if (e.code === 'KeyM' && typeof envSystem !== 'undefined') envSystem.toggleBgm();
             }
             keys[e.code] = true;
         });
@@ -2063,12 +2320,980 @@
                 }
             }
 
-            return { init, update, playStep, playJump, playClick, toggle, checkStep };
+            return {
+                init, update, playStep, playJump, playClick, toggle, checkStep,
+                getContext: () => ctx,
+                isMuted: () => muted,
+            };
         })();
 
         function toggleSound() { sfx.toggle(); }
-        window.addEventListener('pointerdown', () => sfx.init(), { passive: true });
-        window.addEventListener('keydown', () => sfx.init(), { passive: true });
+        window.addEventListener('pointerdown', () => {
+            sfx.init();
+            if (typeof envSystem !== 'undefined') envSystem.unlockAudio();
+        }, { passive: true });
+        window.addEventListener('keydown', () => {
+            sfx.init();
+            if (typeof envSystem !== 'undefined') envSystem.unlockAudio();
+        }, { passive: true });
+
+        // =========================================================================
+        // Metro-derived Time of Day, Weather Effects & Soundtrack/Ambience System
+        // =========================================================================
+        const envSystem = (() => {
+            const PREFS_KEY = 'race_env_prefs_v1';
+
+            const TIME_PRESETS = [
+                { id: 'real',     t: null, icon: '🕒', ko: '서울 시간' },
+                { id: 'sunrise',  t: 0.27, icon: '🌅', ko: '일출' },
+                { id: 'day',      t: 0.50, icon: '☀️', ko: '낮' },
+                { id: 'golden',   t: 0.77, icon: '🌇', ko: '노을' },
+                { id: 'dusk',     t: 0.81, icon: '🌆', ko: '일몰' },
+                { id: 'twilight', t: 0.85, icon: '🌌', ko: '황혼' },
+                { id: 'night',    t: 0.95, icon: '🌙', ko: '밤' },
+            ];
+
+            const WEATHER_PRESETS = [
+                { id: 'clear',    icon: '☀️', ko: '맑음',      fogMul: 1.0,  brightMul: 1.00, satMul: 1.00, skyBright: 0.00,  skySat: 0.00 },
+                { id: 'cloudy',   icon: '⛅', ko: '구름 많음', fogMul: 1.35, brightMul: 0.94, satMul: 0.90, skyBright: -0.06, skySat: -0.22 },
+                { id: 'misty',    icon: '🌫️', ko: '안개',      fogMul: 2.80, brightMul: 0.95, satMul: 0.76, skyBright: 0.06,  skySat: -0.45 },
+                { id: 'overcast', icon: '☁️', ko: '흐림',      fogMul: 1.95, brightMul: 0.86, satMul: 0.72, skyBright: -0.14, skySat: -0.55 },
+                { id: 'wind',     icon: '💨', ko: '바람',      fogMul: 1.15, brightMul: 0.97, satMul: 0.95, skyBright: -0.02, skySat: -0.08 },
+                { id: 'rain',     icon: '🌧️', ko: '비',        fogMul: 2.35, brightMul: 0.78, satMul: 0.70, skyBright: -0.22, skySat: -0.58 },
+                { id: 'storm',    icon: '⛈️', ko: '폭풍우',    fogMul: 2.95, brightMul: 0.68, satMul: 0.62, skyBright: -0.32, skySat: -0.68 },
+                { id: 'thunder',  icon: '⚡', ko: '뇌우·번개', fogMul: 3.15, brightMul: 0.64, satMul: 0.58, skyBright: -0.36, skySat: -0.72 },
+                { id: 'snow',     icon: '❄️', ko: '눈',        fogMul: 2.55, brightMul: 0.96, satMul: 0.76, skyBright: 0.05,  skySat: -0.48 },
+            ];
+
+            // Continuous 24-hour keyframes adapted from seoul-line2/src/scene/timeofday.ts
+            const ENV_KEYS = [
+                { t: 0.00, lamps: 1.00, stars: 0.94, fog: 0.00024, bright: 0.50, sat: 0.76, top: [8, 16, 40, 0.58],   mid: [14, 24, 56, 0.28],  bot: [10, 16, 36, 0.30], bg: [7, 15, 38],   skyB: -0.58, skyS: -0.30 },
+                { t: 0.22, lamps: 0.85, stars: 0.28, fog: 0.00026, bright: 0.68, sat: 0.94, top: [29, 47, 94, 0.42],  mid: [140, 82, 92, 0.22], bot: [217, 115, 98, 0.16], bg: [29, 47, 94], skyB: -0.30, skyS: 0.08 },
+                { t: 0.27, lamps: 0.18, stars: 0.00, fog: 0.00025, bright: 0.95, sat: 1.12, top: [66, 105, 160, 0.20], mid: [255, 178, 118, 0.20], bot: [255, 198, 136, 0.14], bg: [80, 118, 168], skyB: -0.04, skyS: 0.16 },
+                { t: 0.38, lamps: 0.00, stars: 0.00, fog: 0.00016, bright: 1.00, sat: 1.02, top: [53, 108, 184, 0.04], mid: [130, 173, 217, 0.02], bot: [218, 232, 245, 0.00], bg: [68, 125, 195], skyB: 0.00, skyS: 0.00 },
+                { t: 0.50, lamps: 0.00, stars: 0.00, fog: 0.00015, bright: 1.00, sat: 1.00, top: [43, 100, 184, 0.00], mid: [122, 169, 220, 0.00], bot: [212, 230, 247, 0.00], bg: [60, 120, 198], skyB: 0.00, skyS: 0.00 },
+                { t: 0.66, lamps: 0.00, stars: 0.00, fog: 0.00018, bright: 1.00, sat: 1.05, top: [60, 110, 178, 0.06], mid: [235, 200, 150, 0.06], bot: [255, 220, 165, 0.04], bg: [76, 122, 182], skyB: 0.00, skyS: 0.04 },
+                { t: 0.76, lamps: 0.00, stars: 0.00, fog: 0.00022, bright: 0.96, sat: 1.18, top: [83, 112, 165, 0.18], mid: [246, 178, 106, 0.24], bot: [255, 189, 114, 0.16], bg: [108, 124, 162], skyB: -0.05, skyS: 0.22 },
+                { t: 0.81, lamps: 0.35, stars: 0.00, fog: 0.00025, bright: 0.84, sat: 1.15, top: [61, 78, 128, 0.34],  mid: [232, 120, 68, 0.28],  bot: [255, 122, 48, 0.18],  bg: [68, 76, 118],  skyB: -0.18, skyS: 0.24 },
+                { t: 0.85, lamps: 0.82, stars: 0.22, fog: 0.00024, bright: 0.64, sat: 0.92, top: [30, 44, 92, 0.48],   mid: [96, 74, 126, 0.28],   bot: [186, 102, 86, 0.16],  bg: [32, 46, 92],   skyB: -0.38, skyS: -0.04 },
+                { t: 0.90, lamps: 1.00, stars: 0.72, fog: 0.00023, bright: 0.54, sat: 0.80, top: [14, 26, 61, 0.54],   mid: [33, 48, 92, 0.28],    bot: [56, 54, 88, 0.24],    bg: [14, 26, 61],   skyB: -0.52, skyS: -0.22 },
+                { t: 0.95, lamps: 1.00, stars: 0.90, fog: 0.00024, bright: 0.50, sat: 0.76, top: [8, 16, 40, 0.58],    mid: [14, 24, 56, 0.28],    bot: [10, 16, 36, 0.30],    bg: [7, 15, 38],    skyB: -0.58, skyS: -0.30 },
+                { t: 1.00, lamps: 1.00, stars: 0.94, fog: 0.00024, bright: 0.50, sat: 0.76, top: [8, 16, 40, 0.58],    mid: [14, 24, 56, 0.28],    bot: [10, 16, 36, 0.30],    bg: [7, 15, 38],    skyB: -0.58, skyS: -0.30 },
+            ];
+
+            const BGM_TRACKS = [
+                'acoustic_folk', 'ambient_dawn', 'bossa_sunset', 'citypop_drive',
+                'classical_piano', 'golden', 'jazz_lounge', 'lofi_cafe',
+                'night', 'orchestral_hope', 'rain', 'rainy_jazz',
+                'snow', 'synthwave_night',
+            ];
+
+            const BGM_LABELS = {
+                acoustic_folk: '어쿠스틱 포크',
+                ambient_dawn: '새벽 앰비언트',
+                bossa_sunset: '노을 보사노바',
+                citypop_drive: '시티팝 드라이브',
+                classical_piano: '클래식 피아노',
+                golden: '골든 아워',
+                jazz_lounge: '재즈 라운지',
+                lofi_cafe: '로파이 카페',
+                night: '서울의 밤',
+                orchestral_hope: '오케스트라',
+                rain: '빗속의 선율',
+                rainy_jazz: '비 오는 재즈',
+                snow: '눈 내리는 겨울',
+                synthwave_night: '신스웨이브 나이트',
+            };
+
+            const COMBO_POOLS = {
+                storm_night:  ['rainy_jazz', 'rain', 'synthwave_night', 'orchestral_hope'],
+                storm_day:    ['rain', 'orchestral_hope', 'rainy_jazz', 'classical_piano'],
+                rain_night:   ['rainy_jazz', 'rain', 'lofi_cafe', 'jazz_lounge'],
+                rain_day:     ['rain', 'classical_piano', 'lofi_cafe', 'acoustic_folk'],
+                snow_night:   ['snow', 'ambient_dawn', 'classical_piano', 'jazz_lounge'],
+                snow_day:     ['snow', 'orchestral_hope', 'ambient_dawn', 'classical_piano'],
+                wind_night:   ['synthwave_night', 'citypop_drive', 'jazz_lounge', 'night'],
+                wind_day:     ['citypop_drive', 'bossa_sunset', 'acoustic_folk', 'orchestral_hope'],
+                misty_night:  ['ambient_dawn', 'night', 'classical_piano', 'lofi_cafe'],
+                misty_day:    ['ambient_dawn', 'classical_piano', 'bossa_sunset', 'acoustic_folk'],
+                cloudy_night: ['lofi_cafe', 'jazz_lounge', 'night', 'rainy_jazz'],
+                cloudy_day:   ['lofi_cafe', 'acoustic_folk', 'classical_piano', 'bossa_sunset'],
+                clear_night:  ['night', 'citypop_drive', 'synthwave_night', 'jazz_lounge'],
+                clear_day:    ['golden', 'bossa_sunset', 'acoustic_folk', 'citypop_drive', 'orchestral_hope'],
+            };
+
+            const state = {
+                light: 'day',
+                weather: 'clear',
+                bgmEnabled: true,
+                bgmVolume: 0.65,
+            };
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+                if (saved && typeof saved === 'object') {
+                    if (TIME_PRESETS.some((p) => p.id === saved.light)) state.light = saved.light;
+                    if (WEATHER_PRESETS.some((p) => p.id === saved.weather)) state.weather = saved.weather;
+                    if (typeof saved.bgmEnabled === 'boolean') state.bgmEnabled = saved.bgmEnabled;
+                    if (typeof saved.bgmVolume === 'number' && isFinite(saved.bgmVolume)) {
+                        state.bgmVolume = Math.max(0, Math.min(1, saved.bgmVolume));
+                    }
+                }
+            } catch (_) {}
+
+            function savePrefs() {
+                try { localStorage.setItem(PREFS_KEY, JSON.stringify(state)); } catch (_) {}
+            }
+
+            const envTintEl = document.getElementById('envTint');
+            const weatherCanvas = document.getElementById('weatherCanvas');
+            const wCtx = weatherCanvas ? weatherCanvas.getContext('2d') : null;
+            const envMenuEl = document.getElementById('envMenu');
+            const btnEnvEl = document.getElementById('btnEnv');
+            const vmapNode = document.getElementById('vmap');
+
+            let cw = window.innerWidth, ch = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+            function resizeWeatherCanvas() {
+                if (!weatherCanvas) return;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                cw = Math.max(1, window.innerWidth);
+                ch = Math.max(1, window.innerHeight);
+                weatherCanvas.width = Math.round(cw * dpr);
+                weatherCanvas.height = Math.round(ch * dpr);
+            }
+            resizeWeatherCanvas();
+            window.addEventListener('resize', resizeWeatherCanvas);
+
+            function lerp(a, b, f) { return a + (b - a) * f; }
+            function lerpRgba(a, b, f) {
+                return [
+                    Math.round(lerp(a[0], b[0], f)),
+                    Math.round(lerp(a[1], b[1], f)),
+                    Math.round(lerp(a[2], b[2], f)),
+                    lerp(a[3], b[3], f),
+                ];
+            }
+
+            function getKstHourFraction() {
+                const d = new Date(Date.now() + 32400000);
+                return (d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600) / 24;
+            }
+
+            function getKstLabel() {
+                const d = new Date(Date.now() + 32400000);
+                const hh = String(d.getUTCHours()).padStart(2, '0');
+                const mm = String(d.getUTCMinutes()).padStart(2, '0');
+                return `${hh}:${mm} KST`;
+            }
+
+            function resolveTimeT() {
+                if (state.light === 'real') return getKstHourFraction();
+                const found = TIME_PRESETS.find((p) => p.id === state.light);
+                return found && found.t !== null ? found.t : 0.5;
+            }
+
+            function evalEnv(t) {
+                const v = Math.max(0, Math.min(1, t));
+                let i = 0;
+                while (i < ENV_KEYS.length - 2 && v > ENV_KEYS[i + 1].t) i++;
+                const a = ENV_KEYS[i], b = ENV_KEYS[i + 1];
+                const span = b.t - a.t;
+                const raw = span > 0 ? (v - a.t) / span : 0;
+                const sm = raw * raw * (3 - 2 * raw);
+                const f = lerp(raw, sm, 0.35);
+                return {
+                    t: v,
+                    lamps: lerp(a.lamps, b.lamps, f),
+                    stars: lerp(a.stars, b.stars, f),
+                    fog: lerp(a.fog, b.fog, f),
+                    bright: lerp(a.bright, b.bright, f),
+                    sat: lerp(a.sat, b.sat, f),
+                    top: lerpRgba(a.top, b.top, f),
+                    mid: lerpRgba(a.mid, b.mid, f),
+                    bot: lerpRgba(a.bot, b.bot, f),
+                    bg: [Math.round(lerp(a.bg[0], b.bg[0], f)), Math.round(lerp(a.bg[1], b.bg[1], f)), Math.round(lerp(a.bg[2], b.bg[2], f))],
+                    skyB: lerp(a.skyB, b.skyB, f),
+                    skyS: lerp(a.skyS, b.skyS, f),
+                };
+            }
+
+            let curEnv = evalEnv(resolveTimeT());
+            let lastVisualApply = 0;
+
+            function applyVisualAtmosphere(force = false) {
+                const now = performance.now();
+                if (!force && now - lastVisualApply < 400) return;
+                lastVisualApply = now;
+
+                const t = resolveTimeT();
+                const base = evalEnv(t);
+                const wx = WEATHER_PRESETS.find((w) => w.id === state.weather) || WEATHER_PRESETS[0];
+                curEnv = base;
+
+                const isRainLike = state.weather === 'overcast' || state.weather === 'rain' || state.weather === 'storm' || state.weather === 'thunder';
+                const isSnow = state.weather === 'snow';
+                const isMisty = state.weather === 'misty';
+
+                const bright = Math.max(0.42, Math.min(1.08, base.bright * wx.brightMul));
+                const sat = Math.max(0.48, Math.min(1.28, base.sat * wx.satMul));
+                if (vmapNode) {
+                    const needsFilter = Math.abs(bright - 1) > 0.015 || Math.abs(sat - 1) > 0.015;
+                    vmapNode.style.filter = needsFilter ? `brightness(${bright.toFixed(3)}) saturate(${sat.toFixed(3)})` : '';
+                }
+
+                // Build atmospheric tint gradient over map
+                if (envTintEl) {
+                    let top = [...base.top];
+                    let mid = [...base.mid];
+                    let bot = [...base.bot];
+                    if (isRainLike) {
+                        const boost = state.weather === 'thunder' ? 0.34 : state.weather === 'storm' ? 0.28 : state.weather === 'rain' ? 0.20 : 0.14;
+                        top = [Math.round(lerp(top[0], 56, 0.55)), Math.round(lerp(top[1], 68, 0.55)), Math.round(lerp(top[2], 84, 0.55)), Math.min(0.72, top[3] + boost)];
+                        mid = [Math.round(lerp(mid[0], 72, 0.5)),  Math.round(lerp(mid[1], 84, 0.5)),  Math.round(lerp(mid[2], 98, 0.5)),  Math.min(0.42, mid[3] + boost * 0.55)];
+                    } else if (isMisty) {
+                        top = [Math.round(lerp(top[0], 195, 0.5)), Math.round(lerp(top[1], 210, 0.5)), Math.round(lerp(top[2], 222, 0.5)), Math.min(0.55, top[3] + 0.22)];
+                        mid = [Math.round(lerp(mid[0], 210, 0.55)), Math.round(lerp(mid[1], 222, 0.55)), Math.round(lerp(mid[2], 232, 0.55)), Math.min(0.45, mid[3] + 0.24)];
+                        bot = [Math.round(lerp(bot[0], 212, 0.5)), Math.round(lerp(bot[1], 224, 0.5)), Math.round(lerp(bot[2], 234, 0.5)), Math.min(0.36, bot[3] + 0.16)];
+                    } else if (isSnow) {
+                        top = [Math.round(lerp(top[0], 196, 0.45)), Math.round(lerp(top[1], 212, 0.45)), Math.round(lerp(top[2], 228, 0.45)), Math.min(0.52, top[3] + 0.16)];
+                        mid = [Math.round(lerp(mid[0], 208, 0.45)), Math.round(lerp(mid[1], 220, 0.45)), Math.round(lerp(mid[2], 234, 0.45)), Math.min(0.30, mid[3] + 0.10)];
+                    }
+                    const maxA = Math.max(top[3], mid[3], bot[3]);
+                    if (maxA < 0.01) {
+                        envTintEl.style.background = 'none';
+                    } else {
+                        envTintEl.style.background =
+                            `linear-gradient(180deg, rgba(${top[0]},${top[1]},${top[2]},${top[3].toFixed(3)}) 0%, ` +
+                            `rgba(${mid[0]},${mid[1]},${mid[2]},${mid[3].toFixed(3)}) 46%, ` +
+                            `rgba(${bot[0]},${bot[1]},${bot[2]},${bot[3].toFixed(3)}) 100%)`;
+                    }
+                }
+
+                // Sync Cesium viewer atmosphere, fog, and sun clock
+                if (window.ws3d && ws3d.viewer && ws3d.viewer.scene && typeof Cesium !== 'undefined') {
+                    try {
+                        const viewer = ws3d.viewer;
+                        const scene = viewer.scene;
+
+                        // Sync Cesium sun time (KST = UTC+9)
+                        const kstHours = t * 24;
+                        let utcHours = kstHours - 9;
+                        if (utcHours < 0) utcHours += 24;
+                        const hh = Math.floor(utcHours);
+                        const mm = Math.floor((utcHours - hh) * 60);
+                        const refDate = new Date(Date.UTC(2026, 5, 21, hh, mm, 0));
+                        if (viewer.clock) {
+                            viewer.clock.currentTime = Cesium.JulianDate.fromDate(refDate);
+                        }
+
+                        if (scene.fog) {
+                            scene.fog.enabled = true;
+                            scene.fog.density = Math.min(0.0012, base.fog * wx.fogMul * 1.45);
+                        }
+
+                        if (scene.skyAtmosphere) {
+                            scene.skyAtmosphere.brightnessShift = Math.max(-0.85, Math.min(0.35, base.skyB + wx.skyBright));
+                            scene.skyAtmosphere.saturationShift = Math.max(-0.95, Math.min(0.45, base.skyS + wx.skySat));
+                        }
+
+                        if (scene.backgroundColor) {
+                            const r = Math.min(255, Math.round(base.bg[0] * wx.brightMul)) / 255;
+                            const g = Math.min(255, Math.round(base.bg[1] * wx.brightMul)) / 255;
+                            const b = Math.min(255, Math.round(base.bg[2] * wx.brightMul)) / 255;
+                            scene.backgroundColor = new Cesium.Color(r, g, b, 1.0);
+                        }
+                    } catch (_) {}
+                }
+            }
+
+            // ---- Weather 2D Canvas Particle & Sky Renderer ----
+            const RAIN_COUNT = 260;
+            const SNOW_COUNT = 200;
+            const WIND_COUNT = 32;
+            const STAR_COUNT = 110;
+            const DROP_COUNT = 48;
+
+            const rainDrops = Array.from({ length: RAIN_COUNT }, () => ({
+                x: Math.random(),
+                y: Math.random(),
+                z: 0.35 + Math.random() * 0.85,
+                len: 14 + Math.random() * 24,
+                speed: 520 + Math.random() * 480,
+                alpha: 0.22 + Math.random() * 0.42,
+            }));
+
+            const snowFlakes = Array.from({ length: SNOW_COUNT }, () => ({
+                x: Math.random(),
+                y: Math.random(),
+                r: 1.2 + Math.random() * 3.1,
+                speed: 38 + Math.random() * 72,
+                phase: Math.random() * Math.PI * 2,
+                sway: 18 + Math.random() * 34,
+                alpha: 0.38 + Math.random() * 0.55,
+            }));
+
+            const windStreaks = Array.from({ length: WIND_COUNT }, () => ({
+                x: Math.random(),
+                y: Math.random(),
+                depth: 0.4 + Math.random() * 0.8,
+                len: 90 + Math.random() * 190,
+                speed: 480 + Math.random() * 520,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.08 + Math.random() * 0.16,
+            }));
+
+            const stars = Array.from({ length: STAR_COUNT }, () => ({
+                x: Math.random(),
+                y: Math.random() * 0.44,
+                r: 0.6 + Math.random() * 1.4,
+                phase: Math.random() * Math.PI * 2,
+                twinkle: 1.2 + Math.random() * 2.6,
+            }));
+
+            const glassDrops = Array.from({ length: DROP_COUNT }, () => ({
+                x: Math.random(),
+                y: Math.random(),
+                r: 1.6 + Math.random() * 3.4,
+                vy: 14 + Math.random() * 42,
+                alpha: 0.22 + Math.random() * 0.30,
+            }));
+
+            let weatherTime = 0;
+            let lightningFlash = 0;
+            let nextFlashIn = 2.2;
+            let bolt = null;
+
+            function spawnLightningBolt() {
+                const w = cw * dpr, h = ch * dpr;
+                const x0 = w * (0.14 + Math.random() * 0.72);
+                const y0 = h * (0.02 + Math.random() * 0.10);
+                const yEnd = h * (0.42 + Math.random() * 0.26);
+                const segs = 10;
+                const pts = [{ x: x0, y: y0 }];
+                for (let s = 1; s <= segs; s++) {
+                    const prev = pts[s - 1];
+                    pts.push({
+                        x: prev.x + (Math.random() - 0.5) * 46 * dpr,
+                        y: y0 + ((yEnd - y0) * s) / segs,
+                    });
+                }
+                const bi = 3 + Math.floor(Math.random() * 4);
+                const branch = [pts[bi]];
+                for (let b = 1; b <= 4; b++) {
+                    const prev = branch[b - 1];
+                    branch.push({
+                        x: prev.x + (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 26) * dpr,
+                        y: prev.y + (22 + Math.random() * 18) * dpr,
+                    });
+                }
+                bolt = { pts, branch, alpha: 1.0 };
+            }
+
+            function drawWeather(dt) {
+                if (!wCtx || !weatherCanvas) return;
+                const w = weatherCanvas.width;
+                const h = weatherCanvas.height;
+                wCtx.clearRect(0, 0, w, h);
+                weatherTime += dt;
+
+                const wx = state.weather;
+                const speedAbs = Math.abs(car.speed || 0);
+                const fpv = typeof isCurrentFpv === 'function' && isCurrentFpv();
+
+                // 1. Night / Twilight stars (dimmed in overcast/rain/snow)
+                const starClearMul = (wx === 'clear' || wx === 'wind') ? 1.0 : (wx === 'cloudy' || wx === 'misty') ? 0.38 : 0.04;
+                const starVis = curEnv.stars * starClearMul;
+                if (starVis > 0.04) {
+                    for (let i = 0; i < stars.length; i++) {
+                        const st = stars[i];
+                        const tw = 0.55 + 0.45 * Math.sin(weatherTime * st.twinkle + st.phase);
+                        const a = starVis * tw * 0.85;
+                        wCtx.fillStyle = `rgba(232, 242, 255, ${a.toFixed(3)})`;
+                        wCtx.beginPath();
+                        wCtx.arc(st.x * w, st.y * h, st.r * dpr, 0, Math.PI * 2);
+                        wCtx.fill();
+                    }
+                }
+
+                // 2. Subtle night headlight glow in car mode
+                if (curEnv.lamps > 0.45 && car.mode === 'car') {
+                    const hlAlpha = (curEnv.lamps - 0.45) * (fpv ? 0.24 : 0.14);
+                    const gx = w * 0.5;
+                    const gy = h * (fpv ? 0.96 : 0.78);
+                    const rad = Math.min(w, h) * (fpv ? 0.55 : 0.36);
+                    const grad = wCtx.createRadialGradient(gx, gy, rad * 0.05, gx, gy, rad);
+                    grad.addColorStop(0, `rgba(255, 244, 210, ${hlAlpha.toFixed(3)})`);
+                    grad.addColorStop(0.55, `rgba(255, 232, 185, ${(hlAlpha * 0.32).toFixed(3)})`);
+                    grad.addColorStop(1, 'rgba(255, 232, 185, 0)');
+                    wCtx.fillStyle = grad;
+                    wCtx.fillRect(0, 0, w, h);
+                }
+
+                // 3. Rain / Storm / Thunder
+                if (wx === 'rain' || wx === 'storm' || wx === 'thunder') {
+                    const isStorm = wx === 'storm' || wx === 'thunder';
+                    const isThunder = wx === 'thunder';
+                    const count = isStorm ? RAIN_COUNT : Math.floor(RAIN_COUNT * 0.65);
+                    const windSlant = (isStorm ? -0.34 : -0.14) - Math.min(0.22, speedAbs * 0.004);
+                    const speedMul = (isStorm ? 1.45 : 1.0) + Math.min(0.65, speedAbs * 0.015);
+                    const rainColor = curEnv.lamps > 0.45 ? '185, 208, 235' : '216, 232, 248';
+
+                    wCtx.lineCap = 'round';
+                    for (let i = 0; i < count; i++) {
+                        const r = rainDrops[i];
+                        const vy = r.speed * r.z * speedMul * dpr * dt;
+                        const vx = vy * windSlant;
+                        r.y += vy / h;
+                        r.x += vx / w;
+                        if (r.y > 1.06) { r.y = -0.06; r.x = Math.random(); }
+                        if (r.x < -0.08) r.x += 1.16;
+                        if (r.x > 1.08) r.x -= 1.16;
+
+                        const px = r.x * w;
+                        const py = r.y * h;
+                        const len = r.len * r.z * (isStorm ? 1.3 : 1.0) * dpr;
+                        wCtx.strokeStyle = `rgba(${rainColor}, ${(r.alpha * (isStorm ? 1.15 : 0.88)).toFixed(3)})`;
+                        wCtx.lineWidth = (0.85 + r.z * 0.75) * dpr;
+                        wCtx.beginPath();
+                        wCtx.moveTo(px, py);
+                        wCtx.lineTo(px + len * windSlant, py + len);
+                        wCtx.stroke();
+                    }
+
+                    // Windshield rain droplets in 1st-person driver view
+                    if (fpv) {
+                        for (let i = 0; i < glassDrops.length; i++) {
+                            const g = glassDrops[i];
+                            g.y += (g.vy * (isStorm ? 1.7 : 1.0) * dpr * dt) / h;
+                            if (g.y > 1.04) { g.y = -0.04; g.x = Math.random(); }
+                            const gx = g.x * w, gy = g.y * h, gr = g.r * dpr;
+                            wCtx.fillStyle = `rgba(220, 238, 255, ${(g.alpha * 0.42).toFixed(3)})`;
+                            wCtx.beginPath();
+                            wCtx.ellipse(gx, gy, gr * 0.78, gr * 1.25, 0, 0, Math.PI * 2);
+                            wCtx.fill();
+                            wCtx.fillStyle = `rgba(255, 255, 255, ${(g.alpha * 0.75).toFixed(3)})`;
+                            wCtx.beginPath();
+                            wCtx.arc(gx - gr * 0.22, gy - gr * 0.3, gr * 0.28, 0, Math.PI * 2);
+                            wCtx.fill();
+                        }
+                    }
+
+                    // Lightning flash & bolt
+                    if (isStorm) {
+                        nextFlashIn -= dt;
+                        if (nextFlashIn <= 0) {
+                            lightningFlash = isThunder ? 0.95 : 0.55 + Math.random() * 0.3;
+                            nextFlashIn = isThunder ? (2.2 + Math.random() * 4.5) : (4.5 + Math.random() * 7.0);
+                            if (isThunder) {
+                                spawnLightningBolt();
+                                triggerThunderAudio();
+                            }
+                        }
+                        if (isThunder && bolt && bolt.alpha > 0.03) {
+                            wCtx.save();
+                            wCtx.lineCap = 'round';
+                            wCtx.lineJoin = 'round';
+                            const strokeBolt = (pts, lw, a) => {
+                                wCtx.beginPath();
+                                wCtx.moveTo(pts[0].x, pts[0].y);
+                                for (let k = 1; k < pts.length; k++) wCtx.lineTo(pts[k].x, pts[k].y);
+                                wCtx.strokeStyle = `rgba(210, 230, 255, ${(a * 0.45).toFixed(3)})`;
+                                wCtx.lineWidth = lw * 3.5;
+                                wCtx.stroke();
+                                wCtx.strokeStyle = `rgba(255, 255, 255, ${a.toFixed(3)})`;
+                                wCtx.lineWidth = lw;
+                                wCtx.stroke();
+                            };
+                            strokeBolt(bolt.pts, 2.6 * dpr, bolt.alpha);
+                            strokeBolt(bolt.branch, 1.5 * dpr, bolt.alpha * 0.8);
+                            wCtx.restore();
+                            bolt.alpha *= Math.exp(-dt * 10.5);
+                        }
+                        if (lightningFlash > 0.01) {
+                            wCtx.fillStyle = `rgba(218, 232, 255, ${(lightningFlash * (isThunder ? 0.36 : 0.22)).toFixed(3)})`;
+                            wCtx.fillRect(0, 0, w, h);
+                            lightningFlash *= Math.exp(-dt * (isThunder ? 7.0 : 8.5));
+                        }
+                    }
+                } else if (wx === 'snow') {
+                    const driftX = (18 + Math.min(45, speedAbs * 1.4)) * dpr;
+                    for (let i = 0; i < snowFlakes.length; i++) {
+                        const s = snowFlakes[i];
+                        const vx = (Math.sin(weatherTime * 1.3 + s.phase) * s.sway * dpr - driftX) * dt;
+                        const vy = s.speed * dpr * dt;
+                        s.x += vx / w;
+                        s.y += vy / h;
+                        if (s.y > 1.04) { s.y = -0.04; s.x = Math.random(); }
+                        if (s.x < -0.04) s.x += 1.08;
+                        if (s.x > 1.04) s.x -= 1.08;
+
+                        const px = s.x * w, py = s.y * h, r = s.r * dpr;
+                        wCtx.fillStyle = `rgba(232, 244, 255, ${(s.alpha * 0.30).toFixed(3)})`;
+                        wCtx.beginPath();
+                        wCtx.arc(px, py, r * 2.1, 0, Math.PI * 2);
+                        wCtx.fill();
+                        wCtx.fillStyle = `rgba(250, 253, 255, ${(s.alpha * 0.92).toFixed(3)})`;
+                        wCtx.beginPath();
+                        wCtx.arc(px, py, r * 0.95, 0, Math.PI * 2);
+                        wCtx.fill();
+                    }
+                } else if (wx === 'wind') {
+                    const boost = 1 + Math.min(1.5, speedAbs / 20);
+                    wCtx.lineCap = 'round';
+                    for (let i = 0; i < windStreaks.length; i++) {
+                        const st = windStreaks[i];
+                        const vx = -st.speed * st.depth * boost * dpr * dt;
+                        const vy = (Math.sin(weatherTime * 2.6 + st.phase) * 32 + 16) * st.depth * dpr * dt;
+                        st.x += vx / w;
+                        st.y += vy / h;
+                        const lenPx = st.len * st.depth * dpr;
+                        if (st.x * w < -lenPx - 40 * dpr || st.y > 1.05) {
+                            st.x = 1.02 + Math.random() * 0.2;
+                            st.y = Math.random();
+                        }
+                        const px = st.x * w, py = st.y * h;
+                        const tx = px + lenPx;
+                        const ty = py - vy * 1.4;
+                        const grad = wCtx.createLinearGradient(px, py, tx, ty);
+                        grad.addColorStop(0, 'rgba(240, 246, 252, 0)');
+                        grad.addColorStop(0.5, `rgba(240, 246, 252, ${st.alpha.toFixed(3)})`);
+                        grad.addColorStop(1, 'rgba(240, 246, 252, 0)');
+                        wCtx.strokeStyle = grad;
+                        wCtx.lineWidth = (1.1 + st.depth * 1.3) * dpr;
+                        wCtx.beginPath();
+                        wCtx.moveTo(px, py);
+                        wCtx.lineTo(tx, ty);
+                        wCtx.stroke();
+                    }
+                }
+            }
+
+            // ---- Soundtrack (BGM) & Weather Ambience Audio (adapted from seoul-line2/src/soundtrack.ts) ----
+            let bgmEl = null;
+            let bgmKey = null;
+            let manualTrack = false;
+            let curCombo = '';
+            let bgmVolCur = 0;
+            let audioUnlocked = false;
+
+            let ambInited = false;
+            let ambMaster = null;
+            let rainGain = null;
+            let windAmbGain = null;
+            let lastThunderAt = 0;
+
+            function resolveBgmCombo(weather, light) {
+                const isNight = light === 'night' || light === 'twilight' || light === 'dusk' ||
+                    (light === 'real' && (getKstHourFraction() >= 19 / 24 || getKstHourFraction() < 6 / 24));
+                const time = isNight ? 'night' : 'day';
+                const w = weather === 'thunder' ? 'storm' : weather === 'overcast' ? 'cloudy' : weather;
+                return `${w}_${time}`;
+            }
+
+            function pickBgmTrack(combo, exclude) {
+                const pool = COMBO_POOLS[combo] || BGM_TRACKS;
+                const candidates = pool.length > 1 && exclude ? pool.filter((k) => k !== exclude) : pool;
+                return candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+            }
+
+            function initAmbienceAudio() {
+                if (ambInited) return;
+                const ctx = sfx.getContext();
+                if (!ctx) return;
+                try {
+                    const master = ctx.createGain();
+                    master.gain.value = 0.5;
+                    master.connect(ctx.destination);
+                    ambMaster = master;
+
+                    const len = ctx.sampleRate * 3;
+                    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+                    for (let chIdx = 0; chIdx < 2; chIdx++) {
+                        const data = buf.getChannelData(chIdx);
+                        let b0 = 0, b1 = 0, b2 = 0;
+                        for (let i = 0; i < len; i++) {
+                            const w = Math.random() * 2 - 1;
+                            b0 = 0.997 * b0 + w * 0.029;
+                            b1 = 0.985 * b1 + w * 0.032;
+                            b2 = 0.950 * b2 + w * 0.048;
+                            data[i] = (b0 + b1 + b2 + w * 0.14) * 0.45;
+                        }
+                    }
+
+                    const src = ctx.createBufferSource();
+                    src.buffer = buf;
+                    src.loop = true;
+
+                    const rainHP = ctx.createBiquadFilter();
+                    rainHP.type = 'highpass';
+                    rainHP.frequency.value = 1350;
+                    const rainLP = ctx.createBiquadFilter();
+                    rainLP.type = 'lowpass';
+                    rainLP.frequency.value = 7600;
+                    const rGain = ctx.createGain();
+                    rGain.gain.value = 0;
+                    src.connect(rainHP);
+                    rainHP.connect(rainLP);
+                    rainLP.connect(rGain);
+                    rGain.connect(master);
+
+                    const windBP = ctx.createBiquadFilter();
+                    windBP.type = 'bandpass';
+                    windBP.frequency.value = 340;
+                    windBP.Q.value = 0.7;
+                    const wGain = ctx.createGain();
+                    wGain.gain.value = 0;
+                    src.connect(windBP);
+                    windBP.connect(wGain);
+                    wGain.connect(master);
+
+                    src.start();
+                    rainGain = rGain;
+                    windAmbGain = wGain;
+                    ambInited = true;
+                } catch (_) {}
+            }
+
+            function triggerThunderAudio() {
+                if (sfx.isMuted()) return;
+                const ctx = sfx.getContext();
+                if (!ctx || !ambMaster || ctx.state !== 'running') return;
+                const nowSec = performance.now() / 1000;
+                if (nowSec - lastThunderAt < 4.5) return;
+                lastThunderAt = nowSec;
+                try {
+                    const now = ctx.currentTime;
+                    const dur = 2.6;
+                    const len = Math.floor(ctx.sampleRate * dur);
+                    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+                    const data = buf.getChannelData(0);
+                    for (let i = 0; i < len; i++) {
+                        const env = Math.pow(1 - i / len, 1.8);
+                        data[i] = (Math.random() * 2 - 1) * env;
+                    }
+                    const src = ctx.createBufferSource();
+                    src.buffer = buf;
+                    const lp = ctx.createBiquadFilter();
+                    lp.type = 'lowpass';
+                    lp.frequency.setValueAtTime(160, now);
+                    lp.frequency.exponentialRampToValueAtTime(55, now + dur);
+                    const g = ctx.createGain();
+                    g.gain.value = 0.36;
+                    src.connect(lp);
+                    lp.connect(g);
+                    g.connect(ambMaster);
+                    src.start(now);
+                } catch (_) {}
+            }
+
+            function startBgmTrack(key) {
+                if (bgmEl) {
+                    try { bgmEl.pause(); bgmEl.src = ''; } catch (_) {}
+                }
+                bgmKey = key;
+                bgmVolCur = 0.015;
+                const el = new Audio(`./audio/bgm/bgm_${key}.mp3`);
+                el.preload = 'auto';
+                el.volume = bgmVolCur;
+                el.addEventListener('ended', () => {
+                    if (bgmEl !== el) return;
+                    manualTrack = false;
+                    startBgmTrack(pickBgmTrack(curCombo || 'clear_day', bgmKey));
+                }, { once: true });
+                bgmEl = el;
+                el.play().catch(() => {});
+                updateBgmLabelUi();
+            }
+
+            function unlockAudio() {
+                audioUnlocked = true;
+                initAmbienceAudio();
+                if (state.bgmEnabled && !sfx.isMuted()) {
+                    const combo = resolveBgmCombo(state.weather, state.light);
+                    curCombo = combo;
+                    if (!bgmEl) {
+                        startBgmTrack(pickBgmTrack(combo, null));
+                    } else if (bgmEl.paused) {
+                        bgmEl.play().catch(() => {});
+                    }
+                }
+            }
+
+            function updateAudio() {
+                const muted = sfx.isMuted();
+                const effBgm = (!muted && state.bgmEnabled) ? state.bgmVolume : 0;
+                const nextCombo = resolveBgmCombo(state.weather, state.light);
+                const targetBgm = effBgm > 0.001 ? Math.min(0.42, effBgm * 0.38) : 0;
+
+                if (audioUnlocked && effBgm > 0.001) {
+                    const pool = COMBO_POOLS[nextCombo] || BGM_TRACKS;
+                    if (!bgmEl || (!manualTrack && nextCombo !== curCombo && (!bgmKey || !pool.includes(bgmKey)))) {
+                        curCombo = nextCombo;
+                        startBgmTrack(pickBgmTrack(nextCombo, bgmKey));
+                    } else {
+                        curCombo = nextCombo;
+                        if (bgmEl.paused) bgmEl.play().catch(() => {});
+                    }
+                } else if (bgmEl && !bgmEl.paused && targetBgm === 0 && bgmVolCur < 0.005) {
+                    bgmEl.pause();
+                }
+
+                if (bgmEl) {
+                    bgmVolCur += (targetBgm - bgmVolCur) * 0.08;
+                    bgmEl.volume = Math.max(0, Math.min(1, bgmVolCur));
+                }
+
+                // Synthesized rain & wind ambience
+                if (ambInited && ambMaster && rainGain && windAmbGain) {
+                    const ctx = sfx.getContext();
+                    if (ctx && ctx.state === 'running') {
+                        const now = ctx.currentTime;
+                        const activeVol = muted ? 0 : 0.72;
+                        ambMaster.gain.setTargetAtTime(activeVol * 0.55, now, 0.12);
+
+                        const wx = state.weather;
+                        const spd = Math.abs(car.speed || 0);
+                        const rainTarget =
+                            wx === 'rain' ? 0.22 :
+                            wx === 'storm' ? 0.34 :
+                            wx === 'thunder' ? 0.38 : 0;
+                        const windTarget =
+                            (wx === 'wind' ? 0.26 :
+                             wx === 'storm' || wx === 'thunder' ? 0.30 :
+                             wx === 'snow' ? 0.14 : 0.02) * (0.6 + Math.min(1, spd / 24) * 0.6);
+
+                        rainGain.gain.setTargetAtTime(rainTarget, now, 0.22);
+                        windAmbGain.gain.setTargetAtTime(windTarget, now, 0.22);
+                    }
+                }
+            }
+
+            // ---- UI Rendering & Controls ----
+            function updateEnvBtnBadge() {
+                if (!btnEnvEl) return;
+                const tp = TIME_PRESETS.find((p) => p.id === state.light) || TIME_PRESETS[2];
+                const wp = WEATHER_PRESETS.find((p) => p.id === state.weather) || WEATHER_PRESETS[0];
+                const icon = state.weather !== 'clear' ? wp.icon : tp.icon;
+                const musicTag = state.bgmEnabled ? '♪' : '';
+                btnEnvEl.textContent = `${icon}${musicTag} 환경 ▾`;
+            }
+
+            function updateBgmLabelUi() {
+                const nameEl = document.getElementById('bgmTrackName');
+                const subEl = document.getElementById('bgmTrackSub');
+                const btnPlay = document.getElementById('btnBgmToggle');
+                if (nameEl) {
+                    const label = bgmKey ? (BGM_LABELS[bgmKey] || bgmKey) : '재생 대기 중 (클릭 시 시작)';
+                    nameEl.textContent = `🎵 ${label}`;
+                }
+                if (subEl) {
+                    subEl.textContent = state.bgmEnabled
+                        ? (manualTrack ? '수동 선곡 · 곡 종료 후 자동 선곡' : '시간·날씨에 맞춰 자동 선곡')
+                        : '배경음악 꺼짐 (M 키로 켜기)';
+                }
+                if (btnPlay) {
+                    btnPlay.textContent = state.bgmEnabled ? '⏸' : '▶';
+                    btnPlay.style.background = state.bgmEnabled ? 'rgba(59, 130, 246, .45)' : '';
+                }
+            }
+
+            function renderMenu() {
+                if (!envMenuEl) return;
+                envMenuEl.innerHTML = '';
+
+                // Time section
+                const timeHead = document.createElement('div');
+                timeHead.className = 'env-sec-title';
+                timeHead.innerHTML = `<span>🕒 시간대 (T)</span><span style="color:#cbd5e1;font-weight:500;">${state.light === 'real' ? getKstLabel() : (TIME_PRESETS.find((p) => p.id === state.light)?.ko || '')}</span>`;
+                envMenuEl.appendChild(timeHead);
+
+                const timeGrid = document.createElement('div');
+                timeGrid.className = 'env-grid';
+                TIME_PRESETS.forEach((p) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'env-chip' + (state.light === p.id ? ' active' : '');
+                    b.textContent = `${p.icon} ${p.ko}`;
+                    b.onclick = () => {
+                        sfx.init();
+                        sfx.playClick();
+                        unlockAudio();
+                        setLight(p.id);
+                    };
+                    timeGrid.appendChild(b);
+                });
+                envMenuEl.appendChild(timeGrid);
+
+                // Weather section
+                const wxHead = document.createElement('div');
+                wxHead.className = 'env-sec-title';
+                wxHead.innerHTML = `<span>🌦️ 날씨 효과 (R)</span><span style="color:#cbd5e1;font-weight:500;">${WEATHER_PRESETS.find((w) => w.id === state.weather)?.ko || ''}</span>`;
+                envMenuEl.appendChild(wxHead);
+
+                const wxGrid = document.createElement('div');
+                wxGrid.className = 'env-grid-3';
+                WEATHER_PRESETS.forEach((w) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'env-chip' + (state.weather === w.id ? ' active' : '');
+                    b.textContent = `${w.icon} ${w.ko}`;
+                    b.onclick = () => {
+                        sfx.init();
+                        sfx.playClick();
+                        unlockAudio();
+                        setWeather(w.id);
+                    };
+                    wxGrid.appendChild(b);
+                });
+                envMenuEl.appendChild(wxGrid);
+
+                // BGM section
+                const bgmHead = document.createElement('div');
+                bgmHead.className = 'env-sec-title';
+                bgmHead.innerHTML = '<span>🎵 배경음악 & 날씨 환경음 (M)</span><span style="color:#94a3b8;font-weight:500;">14곡 큐레이션</span>';
+                envMenuEl.appendChild(bgmHead);
+
+                const bar = document.createElement('div');
+                bar.className = 'bgm-bar';
+                bar.innerHTML =
+                    `<div class="bgm-info">` +
+                        `<div id="bgmTrackName" class="bgm-track-name"></div>` +
+                        `<div id="bgmTrackSub" class="bgm-track-sub"></div>` +
+                    `</div>` +
+                    `<button type="button" class="bgm-ctrl-btn" id="btnBgmPrev" title="이전 곡">⏮</button>` +
+                    `<button type="button" class="bgm-ctrl-btn" id="btnBgmToggle" title="재생/일시정지 (M)">⏸</button>` +
+                    `<button type="button" class="bgm-ctrl-btn" id="btnBgmNext" title="다음 곡">⏭</button>`;
+                envMenuEl.appendChild(bar);
+
+                const volRow = document.createElement('div');
+                volRow.className = 'bgm-vol-row';
+                const volPct = Math.round(state.bgmVolume * 100);
+                volRow.innerHTML =
+                    `<label for="rngBgmVol">음악 볼륨</label>` +
+                    `<input id="rngBgmVol" type="range" min="0" max="100" step="1" value="${volPct}" />` +
+                    `<span id="valBgmVol" style="min-width:34px;text-align:right;">${volPct}%</span>`;
+                envMenuEl.appendChild(volRow);
+
+                bar.querySelector('#btnBgmPrev').onclick = () => { sfx.init(); unlockAudio(); stepTrack(-1); };
+                bar.querySelector('#btnBgmToggle').onclick = () => { sfx.init(); unlockAudio(); toggleBgm(); };
+                bar.querySelector('#btnBgmNext').onclick = () => { sfx.init(); unlockAudio(); stepTrack(1); };
+                const rngVol = volRow.querySelector('#rngBgmVol');
+                const valVol = volRow.querySelector('#valBgmVol');
+                rngVol.oninput = () => {
+                    state.bgmVolume = parseInt(rngVol.value, 10) / 100;
+                    valVol.textContent = `${rngVol.value}%`;
+                    if (state.bgmVolume > 0 && !state.bgmEnabled) state.bgmEnabled = true;
+                    savePrefs();
+                    updateBgmLabelUi();
+                    updateEnvBtnBadge();
+                };
+
+                updateBgmLabelUi();
+            }
+
+            function setLight(id) {
+                if (!TIME_PRESETS.some((p) => p.id === id)) return;
+                state.light = id;
+                manualTrack = false;
+                savePrefs();
+                applyVisualAtmosphere(true);
+                updateEnvBtnBadge();
+                if (envMenuEl && envMenuEl.style.display === 'block') renderMenu();
+            }
+
+            function setWeather(id) {
+                if (!WEATHER_PRESETS.some((p) => p.id === id)) return;
+                state.weather = id;
+                manualTrack = false;
+                nextFlashIn = 1.4;
+                bolt = null;
+                lightningFlash = 0;
+                savePrefs();
+                applyVisualAtmosphere(true);
+                updateEnvBtnBadge();
+                if (envMenuEl && envMenuEl.style.display === 'block') renderMenu();
+            }
+
+            function cycleLight() {
+                const idx = TIME_PRESETS.findIndex((p) => p.id === state.light);
+                const next = TIME_PRESETS[(idx + 1) % TIME_PRESETS.length];
+                setLight(next.id);
+                statusEl.textContent = `${next.icon} 시간대: ${next.ko}`;
+            }
+
+            function cycleWeather() {
+                const idx = WEATHER_PRESETS.findIndex((p) => p.id === state.weather);
+                const next = WEATHER_PRESETS[(idx + 1) % WEATHER_PRESETS.length];
+                setWeather(next.id);
+                statusEl.textContent = `${next.icon} 날씨: ${next.ko}`;
+            }
+
+            function toggleBgm() {
+                state.bgmEnabled = !state.bgmEnabled;
+                savePrefs();
+                if (state.bgmEnabled) unlockAudio();
+                updateBgmLabelUi();
+                updateEnvBtnBadge();
+            }
+
+            function stepTrack(delta) {
+                if (!state.bgmEnabled) state.bgmEnabled = true;
+                const curIdx = bgmKey ? BGM_TRACKS.indexOf(bgmKey) : -1;
+                const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + BGM_TRACKS.length) % BGM_TRACKS.length;
+                manualTrack = true;
+                savePrefs();
+                startBgmTrack(BGM_TRACKS[nextIdx]);
+                updateEnvBtnBadge();
+            }
+
+            function toggleMenu() {
+                if (!envMenuEl) return;
+                const open = envMenuEl.style.display === 'block';
+                if (!open) {
+                    renderMenu();
+                    presetMenu.style.display = 'none';
+                    searchResults.style.display = 'none';
+                    btnPresets.textContent = '주요 명소 100 ▾';
+                    const tm = document.getElementById('tourMenu');
+                    if (tm) tm.style.display = 'none';
+                }
+                envMenuEl.style.display = open ? 'none' : 'block';
+            }
+
+            function onViewerReady() {
+                applyVisualAtmosphere(true);
+            }
+
+            function update(dt) {
+                if (state.light === 'real') applyVisualAtmosphere(false);
+                drawWeather(dt);
+                updateAudio();
+            }
+
+            updateEnvBtnBadge();
+            applyVisualAtmosphere(true);
+            let envLastT = performance.now();
+            (function envLoop(now) {
+                const dt = Math.min((now - envLastT) / 1000, 0.08);
+                envLastT = now;
+                update(dt);
+                requestAnimationFrame(envLoop);
+            })(performance.now());
+
+            return {
+                toggleMenu,
+                setLight,
+                setWeather,
+                cycleLight,
+                cycleWeather,
+                toggleBgm,
+                stepTrack,
+                unlockAudio,
+                onViewerReady,
+                update,
+            };
+        })();
+        function toggleEnvMenu() { envSystem.toggleMenu(); }
 
         const minimap = (() => {
             const wrap = document.getElementById('minimapWrap');
@@ -2190,29 +3415,164 @@
         function minimapZoom(d) { minimap.setZoom(d); }
         function toggleMinimap() { minimap.toggle(); }
 
-        const bugakTour = (() => {
-            const ROUTE_CACHE_KEY = 'race_bugak_osrm_route_v1';
-            const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving/126.9665,37.5926;126.9806,37.6016;127.0040,37.5975?overview=full&geometries=geojson';
-            // Offline / API-failure fallback waypoints along Bugak Skyway ridge (Changuimun -> Palgakjeong -> Arirang Hill)
-            const FALLBACK_COORDS = [
-                [126.9665, 37.5926], [126.9682, 37.5944], [126.9701, 37.5959],
-                [126.9722, 37.5972], [126.9746, 37.5988], [126.9768, 37.6001],
-                [126.9788, 37.6011], [126.9806, 37.6016], [126.9830, 37.6018],
-                [126.9858, 37.6014], [126.9889, 37.6008], [126.9921, 37.6003],
-                [126.9953, 37.5997], [126.9984, 37.5991], [127.0012, 37.5983],
-                [127.0040, 37.5975],
-            ];
+        const TOUR_COURSES = [
+            {
+                id: 'bugak',
+                name: '북악스카이웨이',
+                subtitle: '서울 · 성곽 능선 · 36 km/h',
+                speedKmh: 36,
+                legOut: '창의문→팔각정→아리랑고개',
+                legBack: '아리랑고개→팔각정→창의문',
+                waypoints: [[126.96631, 37.59266], [126.98066, 37.60136], [127.00418, 37.59764]],
+                fallback: [
+                    [126.96631, 37.59266], [126.9682, 37.5944], [126.9701, 37.5959],
+                    [126.9722, 37.5972], [126.9746, 37.5988], [126.9768, 37.6001],
+                    [126.9788, 37.6011], [126.98066, 37.60136], [126.9830, 37.6018],
+                    [126.9858, 37.6014], [126.9889, 37.6008], [126.9921, 37.6003],
+                    [126.9953, 37.5997], [126.9984, 37.5991], [127.0012, 37.5983],
+                    [127.00418, 37.59764],
+                ],
+                circular: false,
+                bridgeHint: false,
+            },
+            {
+                id: 'gwangan',
+                name: '부산 광안대교 → 해운대',
+                subtitle: '부산 · 해상 교량 · 65 km/h',
+                speedKmh: 65,
+                legOut: '남천동→광안대교→해운대',
+                legBack: '해운대→광안대교→남천동',
+                waypoints: [[129.11719, 35.13655], [129.12709, 35.14437], [129.13701, 35.15583], [129.16011, 35.15930]],
+                fallback: [
+                    [129.11719, 35.13655], [129.1215, 35.1398], [129.1248, 35.1424],
+                    [129.12709, 35.14437], [129.1305, 35.1482], [129.1342, 35.1525],
+                    [129.13701, 35.15583], [129.1420, 35.1570], [129.14566, 35.15688],
+                    [129.1525, 35.1580], [129.16011, 35.15930],
+                ],
+                circular: false,
+                bridgeHint: true,
+            },
+            {
+                id: 'aewol',
+                name: '제주 애월 해안도로',
+                subtitle: '제주 · 바다 옆 도로 · 38 km/h',
+                speedKmh: 38,
+                legOut: '이호테우→애월해안로→한담',
+                legBack: '한담→애월해안로→이호테우',
+                waypoints: [[126.45341, 33.49740], [126.40897, 33.48859], [126.36592, 33.47835], [126.31118, 33.45948]],
+                fallback: [
+                    [126.45341, 33.49740], [126.4380, 33.4950], [126.4220, 33.4915],
+                    [126.40897, 33.48859], [126.3940, 33.4855], [126.3790, 33.4820],
+                    [126.36592, 33.47835], [126.3510, 33.4730], [126.3360, 33.4675],
+                    [126.3230, 33.4630], [126.31118, 33.45948],
+                ],
+                circular: false,
+                bridgeHint: false,
+            },
+            {
+                id: 'heonhwa',
+                name: '강원 헌화로 해안도로',
+                subtitle: '강원 · 절벽 해안길 · 34 km/h',
+                speedKmh: 34,
+                legOut: '정동진→심곡항→금진해변',
+                legBack: '금진해변→심곡항→정동진',
+                waypoints: [[129.03420, 37.69045], [129.04602, 37.66119], [129.04530, 37.64411]],
+                fallback: [
+                    [129.03420, 37.69045], [129.0365, 37.6845], [129.0398, 37.6775],
+                    [129.0425, 37.6705], [129.0448, 37.6650], [129.04602, 37.66119],
+                    [129.0465, 37.6555], [129.0460, 37.6495], [129.04530, 37.64411],
+                ],
+                circular: false,
+                bridgeHint: false,
+            },
+            {
+                id: 'gangbyeon',
+                name: '서울 강변북로 한강 코스',
+                subtitle: '서울 · 한강 야경 도로 · 68 km/h',
+                speedKmh: 68,
+                legOut: '마포대교→반포대교→성수대교',
+                legBack: '성수대교→반포대교→마포대교',
+                waypoints: [[126.93568, 37.54118], [126.99449, 37.51860], [127.03686, 37.54051]],
+                fallback: [
+                    [126.93568, 37.54118], [126.9480, 37.5355], [126.9605, 37.5290],
+                    [126.9725, 37.5235], [126.9840, 37.5205], [126.99449, 37.51860],
+                    [127.0065, 37.5225], [127.0185, 37.5285], [127.0285, 37.5350],
+                    [127.03686, 37.54051],
+                ],
+                circular: false,
+                bridgeHint: true,
+            },
+            {
+                id: 'bomun',
+                name: '경주 보문호수 순환도로',
+                subtitle: '경북 · 호반 순환길 · 38 km/h',
+                speedKmh: 38,
+                legOut: '보문단지→호반로→경주월드 순환',
+                legBack: '보문호수 순환 주행',
+                waypoints: [[129.27147, 35.84448], [129.28628, 35.84527], [129.28080, 35.83294], [129.27147, 35.84448]],
+                fallback: [
+                    [129.27147, 35.84448], [129.2765, 35.8470], [129.2820, 35.8475],
+                    [129.28628, 35.84527], [129.2890, 35.8405], [129.2865, 35.8355],
+                    [129.28080, 35.83294], [129.2750, 35.8365], [129.2720, 35.8408],
+                    [129.27147, 35.84448],
+                ],
+                circular: true,
+                bridgeHint: false,
+            },
+        ];
 
+        const bugakTour = (() => {
+            const routeCache = new Map();
             let active = false;
             let loading = false;
             let loop = true;
+            let currentCourse = TOUR_COURSES[0];
             let points = null;
             let segIdx = 0;
-            let dir = 1; // 1: outbound (창의문->아리랑고개), -1: return (아리랑고개->창의문)
+            let dir = 1;
             let manualNoticeUntil = 0;
 
             const btnTour = document.getElementById('btnTour');
+            const btnSwitch = document.getElementById('btnTourSwitch');
             const btnLoop = document.getElementById('btnTourLoop');
+            const tourMenuEl = document.getElementById('tourMenu');
+
+            function renderMenu() {
+                if (!tourMenuEl) return;
+                tourMenuEl.innerHTML = '';
+                const head = document.createElement('div');
+                head.className = 'tour-menu-title';
+                head.innerHTML = '<span>🚘 대표 드라이브 자율주행 코스 (6)</span><span style="color:#94a3b8;font-weight:500;">클릭 시 즉시 출발</span>';
+                tourMenuEl.appendChild(head);
+                const grid = document.createElement('div');
+                grid.className = 'tour-grid';
+                TOUR_COURSES.forEach((c) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'tour-card' + (active && currentCourse.id === c.id ? ' active' : '');
+                    btn.innerHTML = `<span class="tour-card-name">${c.name}</span><span class="tour-card-sub">${c.subtitle}</span>`;
+                    btn.onclick = () => {
+                        tourMenuEl.style.display = 'none';
+                        startCourse(c.id);
+                    };
+                    grid.appendChild(btn);
+                });
+                tourMenuEl.appendChild(grid);
+            }
+
+            function toggleMenu() {
+                if (!tourMenuEl) return;
+                const open = tourMenuEl.style.display === 'block';
+                if (!open) {
+                    renderMenu();
+                    presetMenu.style.display = 'none';
+                    searchResults.style.display = 'none';
+                    btnPresets.textContent = '주요 명소 100 ▾';
+                    const em = document.getElementById('envMenu');
+                    if (em) em.style.display = 'none';
+                }
+                tourMenuEl.style.display = open ? 'none' : 'block';
+            }
 
             function distMeters(a, b) {
                 const cosLat = Math.cos(((a[1] + b[1]) * 0.5) * Math.PI / 180);
@@ -2273,73 +3633,86 @@
                 return out;
             }
 
-            async function loadRoute() {
-                if (points && points.length > 10) return points;
+            async function loadRoute(course) {
+                if (routeCache.has(course.id)) return routeCache.get(course.id);
+                const lsKey = `race_tour_osrm_v2_${course.id}`;
                 try {
-                    const cached = localStorage.getItem(ROUTE_CACHE_KEY);
+                    const cached = localStorage.getItem(lsKey);
                     if (cached) {
                         const parsed = JSON.parse(cached);
-                        if (Array.isArray(parsed) && parsed.length > 20) {
-                            points = densifySpline(parsed, 7);
-                            return points;
+                        if (Array.isArray(parsed) && parsed.length > 15) {
+                            const dense = densifySpline(parsed, 7);
+                            routeCache.set(course.id, dense);
+                            return dense;
                         }
                     }
                 } catch (_) {}
 
                 let raw = null;
                 try {
+                    const coordStr = course.waypoints.map((p) => `${p[0]},${p[1]}`).join(';');
+                    const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
                     const ctrl = new AbortController();
-                    const timer = setTimeout(() => ctrl.abort(), 6000);
-                    const res = await fetch(OSRM_URL, { signal: ctrl.signal });
+                    const timer = setTimeout(() => ctrl.abort(), 6500);
+                    const res = await fetch(url, { signal: ctrl.signal });
                     clearTimeout(timer);
                     if (res.ok) {
                         const data = await res.json();
                         const coords = data && data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates;
                         if (Array.isArray(coords) && coords.length >= 10) {
                             raw = coords;
-                            try { localStorage.setItem(ROUTE_CACHE_KEY, JSON.stringify(coords)); } catch (_) {}
+                            try { localStorage.setItem(lsKey, JSON.stringify(coords)); } catch (_) {}
                         }
                     }
                 } catch (_) {}
 
-                points = densifySpline(raw || FALLBACK_COORDS, 7);
-                return points;
+                const dense = densifySpline(raw || course.fallback, 7);
+                routeCache.set(course.id, dense);
+                return dense;
             }
 
             function syncUi() {
                 if (btnTour) {
                     if (loading) {
-                        btnTour.textContent = '⏳ 경로 불러오는 중';
+                        btnTour.textContent = '⏳ 경로 로딩';
                     } else if (active) {
                         btnTour.textContent = '⏹ 구경 중지';
                         btnTour.style.background = 'rgba(239, 68, 68, .60)';
                         btnTour.style.borderColor = 'rgba(252, 165, 165, .75)';
                     } else {
-                        btnTour.textContent = '🚘 구경하기';
+                        btnTour.textContent = '🚘 구경하기 ▾';
                         btnTour.style.background = 'rgba(16, 185, 129, .28)';
                         btnTour.style.borderColor = 'rgba(110, 231, 183, .5)';
                     }
                 }
+                if (btnSwitch) {
+                    btnSwitch.style.display = active ? '' : 'none';
+                }
                 if (btnLoop) {
                     btnLoop.style.display = active ? '' : 'none';
-                    btnLoop.textContent = loop ? '🔁 왕복 ON' : '🔁 왕복 OFF';
+                    const label = currentCourse && currentCourse.circular ? '순환' : '왕복';
+                    btnLoop.textContent = loop ? `🔁 ${label} ON` : `🔁 ${label} OFF`;
                     btnLoop.style.background = loop ? 'rgba(59, 130, 246, .45)' : 'rgba(255, 255, 255, .1)';
                 }
             }
 
-            async function start() {
+            async function startCourse(courseId = 'bugak') {
                 if (!window.ws3d || !ws3d.viewer || loading) return;
+                const course = TOUR_COURSES.find((c) => c.id === courseId) || TOUR_COURSES[0];
+                currentCourse = course;
+                active = false;
                 loading = true;
                 syncUi();
-                statusEl.textContent = '🚘 북악스카이웨이 도로 경로를 불러오는 중...';
-                const route = await loadRoute();
+                statusEl.textContent = `🚘 ${course.name} 도로 경로를 불러오는 중...`;
+                const route = await loadRoute(course);
                 loading = false;
                 if (!route || route.length < 3) {
                     syncUi();
-                    statusEl.textContent = '북악스카이웨이 경로 로드에 실패했습니다.';
+                    statusEl.textContent = `${course.name} 경로 로드에 실패했습니다.`;
                     return;
                 }
 
+                points = route;
                 initCarEntity();
                 if (car.mode !== 'car') setMode('car');
 
@@ -2347,20 +3720,21 @@
                 segIdx = 0;
                 const p0 = route[0];
                 const p1 = route[Math.min(2, route.length - 1)];
-                currentPlace = { name: '북악스카이웨이', lon: LANDMARKS.bugak_skyway.lon, lat: LANDMARKS.bugak_skyway.lat };
-                panelTitle.textContent = '북악스카이웨이 · 3D 드라이브';
+                currentPlace = { name: course.name, lon: p0[0], lat: p0[1] };
+                panelTitle.textContent = `${course.name} · 3D 드라이브`;
                 M_PER_DEG_LON = 111320 * Math.cos(p0[1] * Math.PI / 180);
                 car.lon = p0[0];
                 car.lat = p0[1];
                 car.heading = bearingRad(p0, p1);
                 car.camYawOffset = 0;
-                car.speed = 4.0;
+                car.speed = Math.min(8.0, (course.speedKmh / 3.6) * 0.45);
                 car.roll = 0;
                 cachedBridgeLift = 0;
+                bridgeMissCount = 0;
                 smoothCamAlt = null;
                 car.h = sampleGround(car.lon, car.lat, true);
 
-                // Move camera immediately so terrain tiles stream in at Changuimun start
+                // Move camera immediately so terrain/bridge tiles stream in at the course start
                 const pitchRad = Cesium.Math.toRadians(car.pitchDeg);
                 const horiz = car.dist * Math.cos(pitchRad);
                 const vert = Math.max(2.2, car.dist * Math.sin(-pitchRad) + 1.6);
@@ -2372,9 +3746,9 @@
                     ),
                     orientation: { heading: car.heading, pitch: pitchRad, roll: 0 },
                 });
-                [400, 1200].forEach((ms) => {
+                [400, 1200, 2200].forEach((ms) => {
                     setTimeout(() => {
-                        if (!active) return;
+                        if (!active || currentCourse.id !== course.id) return;
                         const g = sampleGround(car.lon, car.lat, true);
                         if (typeof g === 'number' && isFinite(g)) car.h = g;
                     }, ms);
@@ -2393,13 +3767,13 @@
                     manualNoticeUntil = performance.now() + 2600;
                 } else if (reason === 'arrived') {
                     car.speed = 0;
-                    statusEl.textContent = '🏁 북악스카이웨이 구경 완료! W/↑ 키로 직접 운전하거나 [🚘 구경하기]를 다시 누르세요.';
+                    statusEl.textContent = `🏁 ${currentCourse.name} 구경 완료! W/↑로 직접 운전하거나 [🚘 구경하기 ▾]에서 다른 코스를 골라보세요.`;
                 }
             }
 
-            function toggle() {
+            function onButtonClick() {
                 if (active) stop('user');
-                else start();
+                else toggleMenu();
             }
 
             function toggleLoop() {
@@ -2427,9 +3801,10 @@
                 const endIdx = dir > 0 ? lastIdx : 0;
                 const remSteps = Math.abs(endIdx - segIdx);
 
-                // Look 2 waypoints (~14m) ahead for smooth corner anticipation
-                const lookIdx = Math.max(0, Math.min(lastIdx, segIdx + dir * 2));
-                const nextIdx = Math.max(0, Math.min(lastIdx, segIdx + dir));
+                // Look ahead 2~3 waypoints (~14~21m) for smooth cornering at higher speeds
+                const baseCruise = (currentCourse.speedKmh || 36) / 3.6;
+                const lookSteps = baseCruise > 14 ? 3 : 2;
+                const lookIdx = Math.max(0, Math.min(lastIdx, segIdx + dir * lookSteps));
                 const curPos = [car.lon, car.lat];
                 const lookPt = points[lookIdx];
                 const targetHeading = bearingRad(curPos, lookPt);
@@ -2440,35 +3815,41 @@
                 const targetRoll = Math.max(-0.06, Math.min(0.06, -headingErr * 0.14));
                 car.roll += (targetRoll - car.roll) * Math.min(1, dt * 6);
 
-                // Cruise ~36 km/h (10 m/s), slow gently on sharp curves & near destination
-                const cornerFactor = Math.max(0.68, 1 - Math.abs(headingErr) * 0.45);
-                let targetSpeed = 10.0 * cornerFactor;
-                if (remSteps < 14) {
-                    const decelFrac = remSteps / 14;
-                    targetSpeed = loop ? Math.max(3.0, targetSpeed * decelFrac) : Math.max(0.8, targetSpeed * decelFrac);
+                // Course-specific cruise speed, slow gently on sharp curves & near destination
+                const cornerFactor = Math.max(0.62, 1 - Math.abs(headingErr) * 0.45);
+                let targetSpeed = baseCruise * cornerFactor;
+                if (remSteps < 16 && !(currentCourse.circular && loop)) {
+                    const decelFrac = remSteps / 16;
+                    targetSpeed = loop ? Math.max(3.2, targetSpeed * decelFrac) : Math.max(0.8, targetSpeed * decelFrac);
                 }
                 car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 2.8);
 
                 // Advance along polyline waypoints smoothly
                 let moveRemain = Math.max(0, car.speed * dt);
-                while (moveRemain > 0) {
-                    const targetPt = points[nextIdx];
+                let guard = 0;
+                while (moveRemain > 0 && guard++ < 8) {
+                    const stepTargetIdx = Math.max(0, Math.min(lastIdx, segIdx + dir));
+                    const targetPt = points[stepTargetIdx];
                     const d = distMeters([car.lon, car.lat], targetPt);
                     if (d <= moveRemain) {
                         car.lon = targetPt[0];
                         car.lat = targetPt[1];
                         moveRemain -= d;
-                        segIdx = nextIdx;
+                        segIdx = stepTargetIdx;
                         if (segIdx === endIdx) {
                             if (loop) {
-                                dir = -dir;
-                                car.speed = Math.min(car.speed, 3.0);
+                                if (currentCourse.circular) {
+                                    segIdx = 0;
+                                    dir = 1;
+                                } else {
+                                    dir = -dir;
+                                    car.speed = Math.min(car.speed, 3.2);
+                                }
                             } else {
                                 stop('arrived');
                             }
                             break;
                         }
-                        break;
                     } else {
                         const frac = moveRemain / Math.max(0.001, d);
                         car.lon += (targetPt[0] - car.lon) * frac;
@@ -2481,7 +3862,7 @@
                 sfx.update('car', Math.abs(car.speed), {
                     accelOn: car.speed > 2.5,
                     boost: false,
-                    braking: remSteps < 10 && car.speed > 3.0,
+                    braking: !currentCourse.circular && remSteps < 10 && car.speed > 3.5,
                 });
                 return true;
             }
@@ -2489,23 +3870,27 @@
             function getStatusText() {
                 if (!points || points.length < 2) return '';
                 const pct = Math.round((dir > 0 ? segIdx : (points.length - 1 - segIdx)) / (points.length - 1) * 100);
-                const leg = dir > 0 ? '창의문→팔각정→아리랑고개' : '아리랑고개→팔각정→창의문';
+                const leg = dir > 0 ? currentCourse.legOut : currentCourse.legBack;
                 const kmh = Math.abs(car.speed * 3.6).toFixed(1);
-                return `🚘 북악스카이웨이 구경 중 · ${kmh} km/h · ${pct}% (${leg}) · WASD/방향키로 수동 전환`;
+                return `🚘 ${currentCourse.name} · ${kmh} km/h · ${pct}% (${leg}) · WASD/방향키로 수동 전환`;
             }
 
+            renderMenu();
             return {
-                start,
+                startCourse,
                 stop,
-                toggle,
+                onButtonClick,
+                toggleMenu,
                 toggleLoop,
                 step,
                 isActive: () => active,
+                isBridgeMode: () => active && !!(currentCourse && currentCourse.bridgeHint),
                 getStatusText,
                 hasManualNotice: () => performance.now() < manualNoticeUntil,
             };
         })();
-        function toggleBugakTour() { bugakTour.toggle(); }
+        function onTourBtnClick() { bugakTour.onButtonClick(); }
+        function toggleTourMenu() { bugakTour.toggleMenu(); }
         function toggleBugakLoop() { bugakTour.toggleLoop(); }
 
         let lastT = performance.now();
@@ -2888,6 +4273,7 @@
                 setTimeout(tuneBuildingRetention, 2500);
                 setTimeout(tuneBuildingRetention, 8000);
                 initCarEntity();
+                if (typeof envSystem !== 'undefined') envSystem.onViewerReady();
                 statusEl.textContent = '준비 완료 · B 키 또는 [🚗 주행 시작] 버튼으로 출발하세요!';
                 requestAnimationFrame(tick);
             };
