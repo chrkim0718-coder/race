@@ -1592,9 +1592,10 @@
         window.addEventListener('wheel', (e) => {
             if (!car.active || isCurrentFpv() || isUiOverlayTarget(e.target)) return;
             e.preventDefault();
+            e.stopPropagation();
             const step = Math.max(0.8, car.dist * 0.12);
             setCamDist(car.dist + Math.sign(e.deltaY) * step);
-        }, { passive: false });
+        }, { passive: false, capture: true });
 
         function setCamPitch(nextPitch) {
             car.pitchDeg = Math.min(20, Math.max(-85, nextPitch));
@@ -1613,48 +1614,49 @@
             return !!(target && target.closest && target.closest('#hud, #joyBase, #pedalGroup, #status, #minimapWrap, button, input, a, select, textarea'));
         }
 
-        // Desktop: left-click or right-click drag on map canvas to orbit & tilt camera freely
-        let isCamDragging = false;
-        let camDragButton = -1;
+        // Desktop: left-click or right-click drag on map canvas to orbit & tilt camera freely (capture phase so V-World/Cesium cannot swallow it)
+        let camDragPointerId = null;
         let lastDragX = 0;
         let lastDragY = 0;
         window.addEventListener('contextmenu', (e) => {
             if (!car.active || isUiOverlayTarget(e.target)) return;
             e.preventDefault();
-        });
-        window.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+        }, { capture: true });
+        window.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse') return;
             if (!car.active || (e.button !== 0 && e.button !== 2) || isUiOverlayTarget(e.target)) return;
             if (e.button === 0 && e.target && e.target.tagName !== 'CANVAS') return;
-            isCamDragging = true;
-            camDragButton = e.button;
+            camDragPointerId = e.pointerId;
             lastDragX = e.clientX;
             lastDragY = e.clientY;
+            try { if (e.target && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId); } catch (_) {}
             e.preventDefault();
-        });
-        window.addEventListener('mousemove', (e) => {
-            if (!isCamDragging || !car.active) return;
+            e.stopPropagation();
+        }, { capture: true });
+        window.addEventListener('pointermove', (e) => {
+            if (camDragPointerId === null || e.pointerId !== camDragPointerId || !car.active) return;
             const dx = e.clientX - lastDragX;
             const dy = e.clientY - lastDragY;
             lastDragX = e.clientX;
             lastDragY = e.clientY;
             car.camYawOffset += dx * 0.008;
             setCamPitch(car.pitchDeg + dy * 0.28);
-        });
-        window.addEventListener('mouseup', (e) => {
-            if (isCamDragging && e.button === camDragButton) {
-                isCamDragging = false;
-                camDragButton = -1;
-            }
-        });
-        window.addEventListener('blur', () => {
-            isCamDragging = false;
-            camDragButton = -1;
-        });
+            e.preventDefault();
+            e.stopPropagation();
+        }, { capture: true });
+        const endCamPointerDrag = (e) => {
+            if (camDragPointerId === null || (e && e.pointerId !== undefined && e.pointerId !== camDragPointerId)) return;
+            camDragPointerId = null;
+        };
+        window.addEventListener('pointerup', endCamPointerDrag, { capture: true });
+        window.addEventListener('pointercancel', endCamPointerDrag, { capture: true });
+        window.addEventListener('blur', () => { camDragPointerId = null; });
         window.addEventListener('dblclick', (e) => {
             if (!car.active || isUiOverlayTarget(e.target)) return;
             if (e.target && e.target.tagName !== 'CANVAS') return;
             car.camYawOffset = 0;
-        });
+        }, { capture: true });
 
         // Mobile: 1-finger drag on map to orbit & tilt, 2-finger pinch to zoom
         const vmapEl = document.getElementById('vmap');
