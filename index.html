@@ -341,6 +341,88 @@
             background: rgba(22, 163, 74, .65);
             border-color: rgba(134, 239, 172, .6);
         }
+
+        #minimapWrap {
+            position: fixed;
+            top: 12px;
+            right: 58px;
+            z-index: 9999;
+            background: rgba(15, 23, 42, .82);
+            backdrop-filter: blur(10px);
+            border: 1.5px solid rgba(255, 255, 255, .22);
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, .42);
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #minimapCanvas {
+            display: block;
+            width: 156px;
+            height: 156px;
+        }
+
+        .minimap-bar {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            display: flex;
+            gap: 3px;
+        }
+
+        .minimap-btn {
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            font-size: 12px;
+            line-height: 1;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, .78);
+            border: 1px solid rgba(255, 255, 255, .26);
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .minimap-north {
+            position: absolute;
+            top: 5px;
+            left: 6px;
+            font-size: 10px;
+            font-weight: 800;
+            color: #f8fafc;
+            background: rgba(220, 38, 38, .85);
+            border-radius: 4px;
+            padding: 1px 4px;
+            pointer-events: none;
+        }
+
+        #minimapWrap.collapsed {
+            border-radius: 10px;
+        }
+
+        #minimapWrap.collapsed #minimapCanvas,
+        #minimapWrap.collapsed .minimap-north,
+        #minimapWrap.collapsed .minimap-zoom {
+            display: none;
+        }
+
+        #minimapWrap.collapsed .minimap-bar {
+            position: static;
+            padding: 3px;
+        }
+
+        @media (max-width: 600px) {
+            #minimapWrap {
+                right: 52px;
+            }
+            #minimapCanvas {
+                width: 118px;
+                height: 118px;
+            }
+        }
     </style>
     <script
         src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=6CB44A36-D6B0-307F-9C4E-362D34591A0D&domain=https://race.chatgpts.kr"></script>
@@ -408,6 +490,15 @@
         </div>
     </div>
     <div id="status">브이월드 3D 지도 로딩 중...</div>
+    <div id="minimapWrap">
+        <canvas id="minimapCanvas" width="312" height="312"></canvas>
+        <div class="minimap-north">N</div>
+        <div class="minimap-bar">
+            <button class="minimap-btn minimap-zoom" type="button" onclick="minimapZoom(1)" title="미니맵 확대">+</button>
+            <button class="minimap-btn minimap-zoom" type="button" onclick="minimapZoom(-1)" title="미니맵 축소">−</button>
+            <button class="minimap-btn" id="btnMinimapToggle" type="button" onclick="toggleMinimap()" title="미니맵 접기/열기">▾</button>
+        </div>
+    </div>
     <script>
         const CENTER = { lon: 126.9769, lat: 37.5720 };
         const VW_KEY = '6CB44A36-D6B0-307F-9C4E-362D34591A0D';
@@ -1486,7 +1577,7 @@
         }
 
         function isUiOverlayTarget(target) {
-            return !!(target && target.closest && target.closest('#hud, #joyBase, #pedalGroup, #status, button, input, a, select, textarea'));
+            return !!(target && target.closest && target.closest('#hud, #joyBase, #pedalGroup, #status, #minimapWrap, button, input, a, select, textarea'));
         }
 
         // Desktop: left-click or right-click drag on map canvas to orbit & tilt camera freely
@@ -1934,6 +2025,126 @@
         window.addEventListener('pointerdown', () => sfx.init(), { passive: true });
         window.addEventListener('keydown', () => sfx.init(), { passive: true });
 
+        const minimap = (() => {
+            const wrap = document.getElementById('minimapWrap');
+            const canvas = document.getElementById('minimapCanvas');
+            const btnToggle = document.getElementById('btnMinimapToggle');
+            const ctx = canvas ? canvas.getContext('2d') : null;
+            const tiles = new Map();
+            let zoom = 15;
+            let collapsed = false;
+            let lastDraw = 0;
+
+            function lonLatToTile(lon, lat, z) {
+                const n = Math.pow(2, z);
+                const x = ((lon + 180) / 360) * n;
+                const latRad = lat * Math.PI / 180;
+                const y = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n;
+                return { x, y };
+            }
+
+            function getTile(z, tx, ty) {
+                const key = `${z}/${ty}/${tx}`;
+                let img = tiles.get(key);
+                if (!img) {
+                    if (tiles.size > 240) {
+                        const firstKey = tiles.keys().next().value;
+                        tiles.delete(firstKey);
+                    }
+                    img = new Image();
+                    img.loaded = false;
+                    img.onload = () => { img.loaded = true; };
+                    img.src = `https://api.vworld.kr/req/wmts/1.0.0/${VW_KEY}/Base/${z}/${ty}/${tx}.png`;
+                    tiles.set(key, img);
+                }
+                return img;
+            }
+
+            function setZoom(delta) {
+                zoom = Math.max(11, Math.min(17, zoom + delta));
+                lastDraw = 0;
+            }
+
+            function toggle() {
+                collapsed = !collapsed;
+                if (wrap) wrap.classList.toggle('collapsed', collapsed);
+                if (btnToggle) btnToggle.textContent = collapsed ? '🗺️' : '▾';
+                lastDraw = 0;
+            }
+
+            if (wrap) {
+                wrap.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setZoom(e.deltaY < 0 ? 1 : -1);
+                }, { passive: false });
+            }
+
+            function draw(now, lon, lat, heading, mode) {
+                if (!ctx || collapsed || now - lastDraw < 50) return;
+                lastDraw = now;
+                const w = canvas.width;
+                const h = canvas.height;
+                const tileSize = 256;
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, w, h);
+
+                const { x: fx, y: fy } = lonLatToTile(lon, lat, zoom);
+                const cx = Math.floor(fx);
+                const cy = Math.floor(fy);
+                const offX = (fx - cx) * tileSize;
+                const offY = (fy - cy) * tileSize;
+                const maxIdx = Math.pow(2, zoom);
+
+                for (let dx = -1; dx <= 1; dx++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const tx = cx + dx;
+                        const ty = cy + dy;
+                        if (tx < 0 || ty < 0 || tx >= maxIdx || ty >= maxIdx) continue;
+                        const img = getTile(zoom, tx, ty);
+                        const px = Math.round(w / 2 - offX + dx * tileSize);
+                        const py = Math.round(h / 2 - offY + dy * tileSize);
+                        if (img.loaded && img.naturalWidth > 0) {
+                            ctx.drawImage(img, px, py, tileSize, tileSize);
+                        }
+                    }
+                }
+
+                // Draw directional cone & player marker at center
+                ctx.save();
+                ctx.translate(w / 2, h / 2);
+                ctx.rotate(heading);
+
+                const color = mode === 'walk' ? '#22c55e' : (mode === 'plane' ? '#0ea5e9' : '#3b82f6');
+                const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 48);
+                grad.addColorStop(0, mode === 'walk' ? 'rgba(34,197,94,0.45)' : (mode === 'plane' ? 'rgba(14,165,233,0.45)' : 'rgba(59,130,246,0.45)'));
+                grad.addColorStop(1, 'rgba(59,130,246,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, 48, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = color;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, -14);
+                ctx.lineTo(10, 10);
+                ctx.lineTo(0, 5);
+                ctx.lineTo(-10, 10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            return { draw, setZoom, toggle };
+        })();
+        function minimapZoom(d) { minimap.setZoom(d); }
+        function toggleMinimap() { minimap.toggle(); }
+
         let lastT = performance.now();
         function tick(now) {
             const dt = Math.min((now - lastT) / 1000, 0.08);
@@ -2148,6 +2359,19 @@
                     if (keys['KeyE'] || keys['Space']) cam.moveUp(speed * 0.7);
                     if (keys['KeyQ'] || keys['KeyC']) cam.moveDown(speed * 0.7);
                 }
+
+                let mmLon = car.lon, mmLat = car.lat, mmHeading = car.heading;
+                if (!car.active) {
+                    try {
+                        const cPos = cam.positionCartographic;
+                        if (cPos) {
+                            mmLon = Cesium.Math.toDegrees(cPos.longitude);
+                            mmLat = Cesium.Math.toDegrees(cPos.latitude);
+                            mmHeading = cam.heading;
+                        }
+                    } catch (_) {}
+                }
+                minimap.draw(now, mmLon, mmLat, mmHeading, car.mode);
             }
             requestAnimationFrame(tick);
         }
