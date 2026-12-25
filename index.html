@@ -715,15 +715,29 @@
             c.enableLook = enabled;
         }
 
-        function sampleGround(lon, lat) {
+        let lastBridgeSampleAt = 0;
+        let cachedBridgeLift = 0;
+        let smoothCamAlt = null;
+
+        function sampleGlobeHeight(lon, lat) {
+            if (!window.ws3d || !ws3d.viewer) return 31;
+            const carto = Cesium.Cartographic.fromDegrees(lon, lat);
+            const h = ws3d.viewer.scene.globe.getHeight(carto);
+            return (typeof h === 'number' && isFinite(h)) ? h : car.h;
+        }
+
+        function sampleGround(lon, lat, forceFull = false) {
             if (!window.ws3d || !ws3d.viewer) return 31;
             const scene = ws3d.viewer.scene;
             const carto = Cesium.Cartographic.fromDegrees(lon, lat);
-            let h = scene.globe.getHeight(carto);
-            if (typeof h !== 'number' || !isFinite(h)) h = car.h;
-            if (typeof scene.sampleHeight === 'function') {
+            let globeH = scene.globe.getHeight(carto);
+            if (typeof globeH !== 'number' || !isFinite(globeH)) globeH = car.h;
+            const now = performance.now();
+            if (typeof scene.sampleHeight === 'function' && (forceFull || now - lastBridgeSampleAt >= 200)) {
+                lastBridgeSampleAt = now;
                 const walkPrim = extraModels && extraModels.walkPrimitive;
                 const prevWalkShow = walkPrim ? walkPrim.show : false;
+                let nextLift = 0;
                 try {
                     const exclude = [];
                     if (car.entity) exclude.push(car.entity);
@@ -740,19 +754,20 @@
                         if (extraModels.droneParts && extraModels.droneParts.length) exclude.push(...extraModels.droneParts);
                     }
                     const mh = scene.sampleHeight(carto, exclude);
-                    if (typeof mh === 'number' && isFinite(mh) && mh > h) {
-                        // Snap onto bridge decks & overpasses while ignoring sudden tall building roofs
+                    if (typeof mh === 'number' && isFinite(mh) && mh > globeH + 1.2) {
+                        // Snap onto actual bridge decks & overpasses while ignoring steep terrain noise & tall building roofs
                         const stepUp = mh - car.h;
                         if (stepUp < 10) {
-                            h = mh;
+                            nextLift = mh - globeH;
                         }
                     }
                 } catch (_) {
                 } finally {
                     if (walkPrim) walkPrim.show = prevWalkShow;
                 }
+                cachedBridgeLift = nextLift;
             }
-            return h;
+            return globeH + cachedBridgeLift;
         }
 
         function carOrient() {
@@ -869,12 +884,10 @@
             const viewer = ws3d.viewer;
 
             car.shadow = viewer.entities.add({
-                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.05), false),
-                ellipse: {
-                    semiMajorAxis: 2.35 * car.scale,
-                    semiMinorAxis: 1.05 * car.scale,
-                    height: new Cesium.CallbackProperty(() => car.h + 0.05, false),
-                    rotation: new Cesium.CallbackProperty(() => Math.PI / 2 - car.heading, false),
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.06), false),
+                orientation: new Cesium.CallbackProperty(() => carOrient(), false),
+                ellipsoid: {
+                    radii: new Cesium.Cartesian3(2.25 * car.scale, 1.02 * car.scale, 0.025),
                     material: Cesium.Color.BLACK.withAlpha(0.32),
                 },
                 show: false,
@@ -1124,9 +1137,8 @@
             valPitch.textContent = `${Math.round(car.pitchDeg)}°`;
             valScale.textContent = `${car.scale.toFixed(1)}×`;
             if (car.entity && car.entity.model) car.entity.model.scale = car.scale;
-            if (car.shadow && car.shadow.ellipse) {
-                car.shadow.ellipse.semiMajorAxis = 2.35 * car.scale;
-                car.shadow.ellipse.semiMinorAxis = 1.05 * car.scale;
+            if (car.shadow && car.shadow.ellipsoid) {
+                car.shadow.ellipsoid.radii = new Cesium.Cartesian3(2.25 * car.scale, 1.02 * car.scale, 0.025);
             }
         }
 
@@ -1344,7 +1356,9 @@
             car.roll = 0;
             car.walkY = 0;
             car.walkVy = 0;
-            const initialGround = sampleGround(lon, lat);
+            cachedBridgeLift = 0;
+            smoothCamAlt = null;
+            const initialGround = sampleGround(lon, lat, true);
             car.h = isFinite(initialGround) ? initialGround : 31;
 
             if (!car.active) toggleCar();
@@ -1438,6 +1452,10 @@
             slidersEl.querySelectorAll('.car-only-slider').forEach((el) => {
                 el.style.display = showCarScale ? '' : 'none';
             });
+            if (window.ws3d && ws3d.viewer && ws3d.viewer.camera && ws3d.viewer.camera.frustum) {
+                ws3d.viewer.camera.frustum.near = isCurrentFpv() ? 0.45 : 1.5;
+            }
+            smoothCamAlt = null;
         }
 
         function setMode(newMode) {
@@ -2203,9 +2221,12 @@
                         const vert = Math.max(2.2, car.dist * Math.sin(-pitchRad) + 1.6);
                         const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
                         const cLat = car.lat - (c * horiz) / M_PER_DEG_LAT;
-                        const cAlt = Math.max(car.h + vert, sampleGround(cLon, cLat) + 2.4);
+                        const targetCamAlt = Math.max(car.h + vert, sampleGlobeHeight(cLon, cLat) + 2.4);
+                        smoothCamAlt = (smoothCamAlt === null || Math.abs(targetCamAlt - smoothCamAlt) > 60)
+                            ? targetCamAlt
+                            : smoothCamAlt + (targetCamAlt - smoothCamAlt) * Math.min(1, dt * 12);
                         cam.setView({
-                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
+                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, smoothCamAlt),
                             orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
                         });
                     }
@@ -2282,9 +2303,12 @@
                         const vert = Math.max(1.2, followDist * Math.sin(-pitchRad) + 1.2);
                         const cLon = car.lon - (s * horiz) / M_PER_DEG_LON;
                         const cLat = car.lat - (c * horiz) / M_PER_DEG_LAT;
-                        const cAlt = Math.max(car.h + car.walkY + vert, sampleGround(cLon, cLat) + 1.2);
+                        const targetCamAlt = Math.max(car.h + car.walkY + vert, sampleGlobeHeight(cLon, cLat) + 1.2);
+                        smoothCamAlt = (smoothCamAlt === null || Math.abs(targetCamAlt - smoothCamAlt) > 40)
+                            ? targetCamAlt
+                            : smoothCamAlt + (targetCamAlt - smoothCamAlt) * Math.min(1, dt * 12);
                         cam.setView({
-                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, cAlt),
+                            destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, smoothCamAlt),
                             orientation: { heading: camHeading, pitch: pitchRad, roll: 0 },
                         });
                     }
@@ -2449,15 +2473,16 @@
                 try {
                     const scene = ws3d.viewer.scene;
                     scene.hdr = false;
+                    try { scene.logarithmicDepthBuffer = true; } catch (_) {}
                     if (scene.globe) {
                         const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
                         scene.globe.tileCacheSize = isMobile ? 1400 : 3000;
                         scene.globe.preloadAncestors = true;
                         scene.globe.preloadSiblings = false;
-                        scene.globe.maximumScreenSpaceError = 2;
+                        scene.globe.maximumScreenSpaceError = 2.5;
                     }
                     if (ws3d.viewer.camera && ws3d.viewer.camera.frustum) {
-                        ws3d.viewer.camera.frustum.near = 0.5;
+                        ws3d.viewer.camera.frustum.near = 1.5;
                     }
                 } catch (_) {}
                 initCarEntity();
