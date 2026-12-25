@@ -1,4 +1,4 @@
-const MODEL_CACHE = 'race-models-v1';
+const MODEL_CACHE = 'race-models-v2';
 const BUILDING_CACHE = 'vworld-buildings-v1';
 const TILE_CACHE = 'vworld-tiles-v1';
 const MAX_BUILDING_ENTRIES = 30000;

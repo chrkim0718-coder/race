@@ -435,6 +435,8 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div class="title" id="panelTitle">코리아 3D 드라이브</div>
                 <div style="display:flex;align-items:center;gap:6px;">
+                    <button id="btnTour" onclick="toggleBugakTour()" style="padding:3px 8px;font-size:11px;background:rgba(16,185,129,.28);border-color:rgba(110,231,183,.5);">🚘 구경하기</button>
+                    <button id="btnTourLoop" onclick="toggleBugakLoop()" style="display:none;padding:3px 7px;font-size:11px;" title="도착 후 왕복 반복 주행">🔁 왕복 ON</button>
                     <button id="btnSound" onclick="toggleSound()" style="padding:3px 8px;font-size:11px;">🔊 소리</button>
                     <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
                 </div>
@@ -667,9 +669,9 @@
         const valScale = document.getElementById('valScale');
 
         const CAR_TYPES = [
-            { name: '세단', uri: './car_sedan.glb' },
-            { name: 'SUV',  uri: './car_suv.glb' },
-            { name: '소형', uri: './car_compact.glb' },
+            { name: '세단', uri: './car_sedan.glb?v=2' },
+            { name: 'SUV',  uri: './car_suv.glb?v=2' },
+            { name: '소형', uri: './car_compact.glb?v=2' },
         ];
         const CAM_PRESETS = [
             { name: '3인칭', dist: 16, pitch: -22, fpv: false },
@@ -862,7 +864,7 @@
             }
             // Keep built-in 3rd-person character visible until walker.glb is ACTUALLY ready & compiled in Cesium
             loadGlbPrimitive(
-                './walker.glb',
+                './walker.glb?v=2',
                 (m) => {
                     extraModels.walkPrimitive = m;
                     const rawR = (m.boundingSphere && m.boundingSphere.radius) ? m.boundingSphere.radius : 1.0;
@@ -1171,6 +1173,7 @@
         }
 
         function resetCar() {
+            if (typeof bugakTour !== 'undefined' && bugakTour.isActive()) bugakTour.stop('silent');
             car.lon = currentPlace.lon;
             car.lat = currentPlace.lat;
             M_PER_DEG_LON = 111320 * Math.cos(car.lat * Math.PI / 180);
@@ -1354,6 +1357,7 @@
 
         function jumpToPlace(lon, lat, label, headingDeg = 0) {
             if (!window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') return;
+            if (typeof bugakTour !== 'undefined' && bugakTour.isActive()) bugakTour.stop('silent');
             initCarEntity();
             currentPlace = { name: label, lon, lat };
             panelTitle.textContent = `${label} · 3D 드라이브`;
@@ -1482,6 +1486,9 @@
                 sfx.playClick();
             }
             const target = (car.mode === newMode) ? 'free' : newMode;
+            if (target !== 'car' && typeof bugakTour !== 'undefined' && bugakTour.isActive()) {
+                bugakTour.stop('silent');
+            }
             const prevMode = car.mode;
             car.mode = target;
             car.active = (target !== 'free');
@@ -2183,6 +2190,324 @@
         function minimapZoom(d) { minimap.setZoom(d); }
         function toggleMinimap() { minimap.toggle(); }
 
+        const bugakTour = (() => {
+            const ROUTE_CACHE_KEY = 'race_bugak_osrm_route_v1';
+            const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving/126.9665,37.5926;126.9806,37.6016;127.0040,37.5975?overview=full&geometries=geojson';
+            // Offline / API-failure fallback waypoints along Bugak Skyway ridge (Changuimun -> Palgakjeong -> Arirang Hill)
+            const FALLBACK_COORDS = [
+                [126.9665, 37.5926], [126.9682, 37.5944], [126.9701, 37.5959],
+                [126.9722, 37.5972], [126.9746, 37.5988], [126.9768, 37.6001],
+                [126.9788, 37.6011], [126.9806, 37.6016], [126.9830, 37.6018],
+                [126.9858, 37.6014], [126.9889, 37.6008], [126.9921, 37.6003],
+                [126.9953, 37.5997], [126.9984, 37.5991], [127.0012, 37.5983],
+                [127.0040, 37.5975],
+            ];
+
+            let active = false;
+            let loading = false;
+            let loop = true;
+            let points = null;
+            let segIdx = 0;
+            let dir = 1; // 1: outbound (창의문->아리랑고개), -1: return (아리랑고개->창의문)
+            let manualNoticeUntil = 0;
+
+            const btnTour = document.getElementById('btnTour');
+            const btnLoop = document.getElementById('btnTourLoop');
+
+            function distMeters(a, b) {
+                const cosLat = Math.cos(((a[1] + b[1]) * 0.5) * Math.PI / 180);
+                const dx = (b[0] - a[0]) * 111320 * cosLat;
+                const dy = (b[1] - a[1]) * 111320;
+                return Math.hypot(dx, dy);
+            }
+
+            function bearingRad(a, b) {
+                const cosLat = Math.cos(((a[1] + b[1]) * 0.5) * Math.PI / 180);
+                const dx = (b[0] - a[0]) * 111320 * cosLat;
+                const dy = (b[1] - a[1]) * 111320;
+                return Math.atan2(dx, dy);
+            }
+
+            function wrapAngle(a) {
+                while (a > Math.PI) a -= Math.PI * 2;
+                while (a < -Math.PI) a += Math.PI * 2;
+                return a;
+            }
+
+            function catmullRom(p0, p1, p2, p3, t) {
+                const t2 = t * t, t3 = t2 * t;
+                return 0.5 * (
+                    (2 * p1) +
+                    (-p0 + p2) * t +
+                    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+                    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+                );
+            }
+
+            // Densify sparse road polyline into smooth ~7m waypoints via Catmull-Rom spline
+            function densifySpline(rawCoords, spacingM = 7) {
+                if (!Array.isArray(rawCoords) || rawCoords.length < 2) return rawCoords || [];
+                const clean = [rawCoords[0]];
+                for (let i = 1; i < rawCoords.length; i++) {
+                    if (distMeters(clean[clean.length - 1], rawCoords[i]) >= 1.5) {
+                        clean.push(rawCoords[i]);
+                    }
+                }
+                if (clean.length < 2) return clean;
+                const out = [clean[0]];
+                for (let i = 0; i < clean.length - 1; i++) {
+                    const p0 = clean[Math.max(0, i - 1)];
+                    const p1 = clean[i];
+                    const p2 = clean[i + 1];
+                    const p3 = clean[Math.min(clean.length - 1, i + 2)];
+                    const segLen = distMeters(p1, p2);
+                    const steps = Math.max(1, Math.round(segLen / spacingM));
+                    for (let s = 1; s <= steps; s++) {
+                        const t = s / steps;
+                        out.push([
+                            catmullRom(p0[0], p1[0], p2[0], p3[0], t),
+                            catmullRom(p0[1], p1[1], p2[1], p3[1], t),
+                        ]);
+                    }
+                }
+                return out;
+            }
+
+            async function loadRoute() {
+                if (points && points.length > 10) return points;
+                try {
+                    const cached = localStorage.getItem(ROUTE_CACHE_KEY);
+                    if (cached) {
+                        const parsed = JSON.parse(cached);
+                        if (Array.isArray(parsed) && parsed.length > 20) {
+                            points = densifySpline(parsed, 7);
+                            return points;
+                        }
+                    }
+                } catch (_) {}
+
+                let raw = null;
+                try {
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 6000);
+                    const res = await fetch(OSRM_URL, { signal: ctrl.signal });
+                    clearTimeout(timer);
+                    if (res.ok) {
+                        const data = await res.json();
+                        const coords = data && data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates;
+                        if (Array.isArray(coords) && coords.length >= 10) {
+                            raw = coords;
+                            try { localStorage.setItem(ROUTE_CACHE_KEY, JSON.stringify(coords)); } catch (_) {}
+                        }
+                    }
+                } catch (_) {}
+
+                points = densifySpline(raw || FALLBACK_COORDS, 7);
+                return points;
+            }
+
+            function syncUi() {
+                if (btnTour) {
+                    if (loading) {
+                        btnTour.textContent = '⏳ 경로 불러오는 중';
+                    } else if (active) {
+                        btnTour.textContent = '⏹ 구경 중지';
+                        btnTour.style.background = 'rgba(239, 68, 68, .60)';
+                        btnTour.style.borderColor = 'rgba(252, 165, 165, .75)';
+                    } else {
+                        btnTour.textContent = '🚘 구경하기';
+                        btnTour.style.background = 'rgba(16, 185, 129, .28)';
+                        btnTour.style.borderColor = 'rgba(110, 231, 183, .5)';
+                    }
+                }
+                if (btnLoop) {
+                    btnLoop.style.display = active ? '' : 'none';
+                    btnLoop.textContent = loop ? '🔁 왕복 ON' : '🔁 왕복 OFF';
+                    btnLoop.style.background = loop ? 'rgba(59, 130, 246, .45)' : 'rgba(255, 255, 255, .1)';
+                }
+            }
+
+            async function start() {
+                if (!window.ws3d || !ws3d.viewer || loading) return;
+                loading = true;
+                syncUi();
+                statusEl.textContent = '🚘 북악스카이웨이 도로 경로를 불러오는 중...';
+                const route = await loadRoute();
+                loading = false;
+                if (!route || route.length < 3) {
+                    syncUi();
+                    statusEl.textContent = '북악스카이웨이 경로 로드에 실패했습니다.';
+                    return;
+                }
+
+                initCarEntity();
+                if (car.mode !== 'car') setMode('car');
+
+                dir = 1;
+                segIdx = 0;
+                const p0 = route[0];
+                const p1 = route[Math.min(2, route.length - 1)];
+                currentPlace = { name: '북악스카이웨이', lon: LANDMARKS.bugak_skyway.lon, lat: LANDMARKS.bugak_skyway.lat };
+                panelTitle.textContent = '북악스카이웨이 · 3D 드라이브';
+                M_PER_DEG_LON = 111320 * Math.cos(p0[1] * Math.PI / 180);
+                car.lon = p0[0];
+                car.lat = p0[1];
+                car.heading = bearingRad(p0, p1);
+                car.camYawOffset = 0;
+                car.speed = 4.0;
+                car.roll = 0;
+                cachedBridgeLift = 0;
+                smoothCamAlt = null;
+                car.h = sampleGround(car.lon, car.lat, true);
+
+                // Move camera immediately so terrain tiles stream in at Changuimun start
+                const pitchRad = Cesium.Math.toRadians(car.pitchDeg);
+                const horiz = car.dist * Math.cos(pitchRad);
+                const vert = Math.max(2.2, car.dist * Math.sin(-pitchRad) + 1.6);
+                ws3d.viewer.camera.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(
+                        car.lon - (Math.sin(car.heading) * horiz) / M_PER_DEG_LON,
+                        car.lat - (Math.cos(car.heading) * horiz) / M_PER_DEG_LAT,
+                        car.h + vert
+                    ),
+                    orientation: { heading: car.heading, pitch: pitchRad, roll: 0 },
+                });
+                [400, 1200].forEach((ms) => {
+                    setTimeout(() => {
+                        if (!active) return;
+                        const g = sampleGround(car.lon, car.lat, true);
+                        if (typeof g === 'number' && isFinite(g)) car.h = g;
+                    }, ms);
+                });
+
+                active = true;
+                syncUi();
+            }
+
+            function stop(reason = 'user') {
+                if (!active && !loading) return;
+                active = false;
+                loading = false;
+                syncUi();
+                if (reason === 'manual') {
+                    manualNoticeUntil = performance.now() + 2600;
+                } else if (reason === 'arrived') {
+                    car.speed = 0;
+                    statusEl.textContent = '🏁 북악스카이웨이 구경 완료! W/↑ 키로 직접 운전하거나 [🚘 구경하기]를 다시 누르세요.';
+                }
+            }
+
+            function toggle() {
+                if (active) stop('user');
+                else start();
+            }
+
+            function toggleLoop() {
+                loop = !loop;
+                syncUi();
+            }
+
+            function hasManualInput() {
+                return !!(
+                    keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] ||
+                    keys['ArrowUp'] || keys['ArrowDown'] || keys['ArrowLeft'] || keys['ArrowRight'] ||
+                    keys['Space'] || touchAccel || touchBrake ||
+                    Math.abs(touchSteer) > 0.08 || Math.abs(touchFwd) > 0.08
+                );
+            }
+
+            function step(dt) {
+                if (!active || !points || points.length < 3) return false;
+                if (hasManualInput()) {
+                    stop('manual');
+                    return false;
+                }
+
+                const lastIdx = points.length - 1;
+                const endIdx = dir > 0 ? lastIdx : 0;
+                const remSteps = Math.abs(endIdx - segIdx);
+
+                // Look 2 waypoints (~14m) ahead for smooth corner anticipation
+                const lookIdx = Math.max(0, Math.min(lastIdx, segIdx + dir * 2));
+                const nextIdx = Math.max(0, Math.min(lastIdx, segIdx + dir));
+                const curPos = [car.lon, car.lat];
+                const lookPt = points[lookIdx];
+                const targetHeading = bearingRad(curPos, lookPt);
+                const headingErr = wrapAngle(targetHeading - car.heading);
+
+                // Smooth heading interpolation & gentle body roll in corners
+                car.heading += headingErr * Math.min(1, dt * 4.8);
+                const targetRoll = Math.max(-0.06, Math.min(0.06, -headingErr * 0.14));
+                car.roll += (targetRoll - car.roll) * Math.min(1, dt * 6);
+
+                // Cruise ~36 km/h (10 m/s), slow gently on sharp curves & near destination
+                const cornerFactor = Math.max(0.68, 1 - Math.abs(headingErr) * 0.45);
+                let targetSpeed = 10.0 * cornerFactor;
+                if (remSteps < 14) {
+                    const decelFrac = remSteps / 14;
+                    targetSpeed = loop ? Math.max(3.0, targetSpeed * decelFrac) : Math.max(0.8, targetSpeed * decelFrac);
+                }
+                car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 2.8);
+
+                // Advance along polyline waypoints smoothly
+                let moveRemain = Math.max(0, car.speed * dt);
+                while (moveRemain > 0) {
+                    const targetPt = points[nextIdx];
+                    const d = distMeters([car.lon, car.lat], targetPt);
+                    if (d <= moveRemain) {
+                        car.lon = targetPt[0];
+                        car.lat = targetPt[1];
+                        moveRemain -= d;
+                        segIdx = nextIdx;
+                        if (segIdx === endIdx) {
+                            if (loop) {
+                                dir = -dir;
+                                car.speed = Math.min(car.speed, 3.0);
+                            } else {
+                                stop('arrived');
+                            }
+                            break;
+                        }
+                        break;
+                    } else {
+                        const frac = moveRemain / Math.max(0.001, d);
+                        car.lon += (targetPt[0] - car.lon) * frac;
+                        car.lat += (targetPt[1] - car.lat) * frac;
+                        moveRemain = 0;
+                    }
+                }
+
+                M_PER_DEG_LON = 111320 * Math.cos(car.lat * Math.PI / 180);
+                sfx.update('car', Math.abs(car.speed), {
+                    accelOn: car.speed > 2.5,
+                    boost: false,
+                    braking: remSteps < 10 && car.speed > 3.0,
+                });
+                return true;
+            }
+
+            function getStatusText() {
+                if (!points || points.length < 2) return '';
+                const pct = Math.round((dir > 0 ? segIdx : (points.length - 1 - segIdx)) / (points.length - 1) * 100);
+                const leg = dir > 0 ? '창의문→팔각정→아리랑고개' : '아리랑고개→팔각정→창의문';
+                const kmh = Math.abs(car.speed * 3.6).toFixed(1);
+                return `🚘 북악스카이웨이 구경 중 · ${kmh} km/h · ${pct}% (${leg}) · WASD/방향키로 수동 전환`;
+            }
+
+            return {
+                start,
+                stop,
+                toggle,
+                toggleLoop,
+                step,
+                isActive: () => active,
+                getStatusText,
+                hasManualNotice: () => performance.now() < manualNoticeUntil,
+            };
+        })();
+        function toggleBugakTour() { bugakTour.toggle(); }
+        function toggleBugakLoop() { bugakTour.toggleLoop(); }
+
         let lastT = performance.now();
         function tick(now) {
             const dt = Math.min((now - lastT) / 1000, 0.08);
@@ -2190,36 +2515,39 @@
             if (window.ws3d && ws3d.viewer) {
                 const cam = ws3d.viewer.camera;
                 if (car.mode === 'car') {
-                    const boost = keys['ShiftLeft'] || keys['ShiftRight'];
-                    const accelOn = keys['KeyW'] || keys['ArrowUp'] || touchAccel;
-                    const brakeOn = keys['KeyS'] || keys['ArrowDown'] || touchBrake;
-                    const maxFwd = boost ? 75.0 : 36.0;
-                    const accel = boost ? 52.0 : 28.0;
-                    if (accelOn) car.speed = Math.min(maxFwd, car.speed + accel * dt);
-                    else if (brakeOn) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
-                    else car.speed *= Math.pow(0.45, dt);
+                    const isAutoDriving = bugakTour.step(dt);
+                    if (!isAutoDriving) {
+                        const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+                        const accelOn = keys['KeyW'] || keys['ArrowUp'] || touchAccel;
+                        const brakeOn = keys['KeyS'] || keys['ArrowDown'] || touchBrake;
+                        const maxFwd = boost ? 75.0 : 36.0;
+                        const accel = boost ? 52.0 : 28.0;
+                        if (accelOn) car.speed = Math.min(maxFwd, car.speed + accel * dt);
+                        else if (brakeOn) car.speed = Math.max(-16.0, car.speed - 36.0 * dt);
+                        else car.speed *= Math.pow(0.45, dt);
 
-                    if (keys['Space']) car.speed *= Math.pow(0.02, dt);
+                        if (keys['Space']) car.speed *= Math.pow(0.02, dt);
 
-                    sfx.update('car', Math.abs(car.speed), {
-                        accelOn,
-                        boost,
-                        braking: (brakeOn || keys['Space']) && car.speed > 2.2,
-                    });
+                        sfx.update('car', Math.abs(car.speed), {
+                            accelOn,
+                            boost,
+                            braking: (brakeOn || keys['Space']) && car.speed > 2.2,
+                        });
 
-                    let steer = touchSteer;
-                    if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
-                    if (keys['KeyD'] || keys['ArrowRight']) steer += 1;
-                    steer = Math.max(-1, Math.min(1, steer));
-                    const turnRate = 1.65 * Math.min(1, Math.abs(car.speed) / 3.2 + (Math.abs(steer) > 0.05 && Math.abs(car.speed) < 0.25 ? 0.25 : 0));
-                    car.heading += steer * turnRate * dt * (car.speed < -0.2 ? -1 : 1);
+                        let steer = touchSteer;
+                        if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
+                        if (keys['KeyD'] || keys['ArrowRight']) steer += 1;
+                        steer = Math.max(-1, Math.min(1, steer));
+                        const turnRate = 1.65 * Math.min(1, Math.abs(car.speed) / 3.2 + (Math.abs(steer) > 0.05 && Math.abs(car.speed) < 0.25 ? 0.25 : 0));
+                        car.heading += steer * turnRate * dt * (car.speed < -0.2 ? -1 : 1);
 
-                    const targetRoll = -steer * Math.min(1, Math.abs(car.speed) / 14) * 0.06;
-                    car.roll += (targetRoll - car.roll) * Math.min(1, dt * 8);
+                        const targetRoll = -steer * Math.min(1, Math.abs(car.speed) / 14) * 0.06;
+                        car.roll += (targetRoll - car.roll) * Math.min(1, dt * 8);
 
-                    const dist = car.speed * dt;
-                    car.lon += (Math.sin(car.heading) * dist) / M_PER_DEG_LON;
-                    car.lat += (Math.cos(car.heading) * dist) / M_PER_DEG_LAT;
+                        const dist = car.speed * dt;
+                        car.lon += (Math.sin(car.heading) * dist) / M_PER_DEG_LON;
+                        car.lat += (Math.cos(car.heading) * dist) / M_PER_DEG_LAT;
+                    }
 
                     const targetH = sampleGround(car.lon, car.lat);
                     car.h += (targetH - car.h) * Math.min(1, dt * 10);
@@ -2251,8 +2579,13 @@
                         });
                     }
 
-                    const kmh = Math.abs(car.speed * 3.6).toFixed(1);
-                    statusEl.textContent = `🚗 ${CAR_TYPES[car.typeIdx].name} · ${kmh} km/h · 방향 ${compassLabel(car.heading)} · 거리 ${Math.round(car.dist)}m · 각도 ${Math.round(car.pitchDeg)}°`;
+                    if (bugakTour.isActive()) {
+                        statusEl.textContent = bugakTour.getStatusText();
+                    } else {
+                        const kmh = Math.abs(car.speed * 3.6).toFixed(1);
+                        const notice = bugakTour.hasManualNotice() ? ' · 수동 운전 전환' : '';
+                        statusEl.textContent = `🚗 ${CAR_TYPES[car.typeIdx].name} · ${kmh} km/h · 방향 ${compassLabel(car.heading)} · 거리 ${Math.round(car.dist)}m · 각도 ${Math.round(car.pitchDeg)}°${notice}`;
+                    }
                 } else if (car.mode === 'walk') {
                     // Right buttons: touchAccel = 달리기, touchBrake = 점프
                     const running = keys['ShiftLeft'] || keys['ShiftRight'] || touchAccel;
