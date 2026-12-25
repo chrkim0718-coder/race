@@ -3436,6 +3436,27 @@
                 bridgeHint: false,
             },
             {
+                id: 'namsan',
+                name: '남산 서울타워 순환길',
+                subtitle: '서울 · 남산 정상 등반·하산 · 32 km/h',
+                speedKmh: 32,
+                legOut: '남산예장→북측순환로→N서울타워→남산도서관',
+                legBack: '남산도서관→N서울타워→북측순환로→남산예장',
+                waypoints: [[126.99245, 37.55681], [126.98960, 37.55131], [126.98077, 37.55322]],
+                fallback: [
+                    [126.99245, 37.55681], [126.99172, 37.55519], [126.99465, 37.55311],
+                    [126.99750, 37.55302], [126.99869, 37.55575], [126.99846, 37.55384],
+                    [126.99871, 37.55079], [126.99922, 37.54812], [126.99829, 37.54582],
+                    [126.99629, 37.54452], [126.99409, 37.54578], [126.99324, 37.54682],
+                    [126.99313, 37.54934], [126.99114, 37.55093], [126.98931, 37.55129],
+                    [126.98893, 37.55081], [126.98748, 37.54956], [126.98744, 37.54834],
+                    [126.98630, 37.54896], [126.98496, 37.55068], [126.98257, 37.55222],
+                    [126.98077, 37.55322],
+                ],
+                circular: false,
+                bridgeHint: false,
+            },
+            {
                 id: 'gwangan',
                 name: '부산 광안대교 → 해운대',
                 subtitle: '부산 · 해상 교량 · 65 km/h',
@@ -3542,7 +3563,7 @@
                 tourMenuEl.innerHTML = '';
                 const head = document.createElement('div');
                 head.className = 'tour-menu-title';
-                head.innerHTML = '<span>🚘 대표 드라이브 자율주행 코스 (6)</span><span style="color:#94a3b8;font-weight:500;">클릭 시 즉시 출발</span>';
+                head.innerHTML = `<span>🚘 대표 드라이브 자율주행 코스 (${TOUR_COURSES.length})</span><span style="color:#94a3b8;font-weight:500;">클릭 시 즉시 출발</span>`;
                 tourMenuEl.appendChild(head);
                 const grid = document.createElement('div');
                 grid.className = 'tour-grid';
