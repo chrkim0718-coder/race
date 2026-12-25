@@ -642,6 +642,163 @@
                 grid-template-columns: repeat(3, minmax(0, 1fr));
             }
         }
+
+        /* Custom Route Builder (3D Navi Preview) */
+        #routeMenu {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: calc(100% + 8px);
+            background: rgba(15, 23, 42, .96);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, .38);
+            border-radius: 12px;
+            padding: 10px;
+            display: none;
+            z-index: 10004;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .60);
+            max-height: min(68vh, 460px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .route-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #7dd3fc;
+            margin-bottom: 8px;
+        }
+
+        .route-field {
+            position: relative;
+            margin-bottom: 6px;
+        }
+
+        .route-field-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #94a3b8;
+            margin-bottom: 3px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .route-field-row {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .route-input {
+            flex: 1;
+            min-width: 0;
+            background: rgba(15, 23, 42, .72);
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 8px;
+            padding: 6px 9px;
+            color: #f8fafc;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .route-input:focus {
+            border-color: #38bdf8;
+        }
+
+        .route-input.picked {
+            border-color: rgba(52, 211, 153, .65);
+        }
+
+        .route-results {
+            display: none;
+            margin-top: 4px;
+            max-height: 150px;
+            overflow-y: auto;
+            background: rgba(2, 6, 23, .92);
+            border: 1px solid rgba(148, 163, 184, .28);
+            border-radius: 8px;
+            padding: 3px;
+        }
+
+        .route-swap-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin: 2px 0 6px;
+        }
+
+        .route-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .route-go-btn {
+            flex: 1;
+            padding: 7px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            background: rgba(14, 165, 233, .45);
+            border-color: rgba(125, 211, 252, .65);
+        }
+
+        .route-go-btn:hover {
+            background: rgba(14, 165, 233, .75);
+        }
+
+        .route-feedback {
+            display: none;
+            margin-top: 7px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            font-size: 11px;
+            line-height: 1.45;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: #e2e8f0;
+        }
+
+        .route-feedback.err {
+            background: rgba(239, 68, 68, .15);
+            border-color: rgba(252, 165, 165, .42);
+            color: #fecaca;
+        }
+
+        .route-feedback.ok {
+            background: rgba(16, 185, 129, .15);
+            border-color: rgba(110, 231, 183, .42);
+            color: #d1fae5;
+        }
+
+        #camToast {
+            position: fixed;
+            top: 54px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            z-index: 10005;
+            background: rgba(15, 23, 42, .88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(147, 197, 253, .45);
+            color: #f8fafc;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 7px 14px;
+            border-radius: 999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        #camToast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
     </style>
     <script
         src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=6CB44A36-D6B0-307F-9C4E-362D34591A0D&domain=https://race.chatgpts.kr"></script>
@@ -655,12 +812,53 @@
         <div class="panel">
             <div id="tourMenu"></div>
             <div id="envMenu"></div>
+            <div id="routeMenu">
+                <div class="route-head">
+                    <span>🧭 경로 만들기 · 3D 내비 미리보기</span>
+                    <button type="button" onclick="toggleCustomRouteMenu()" style="padding:2px 7px;font-size:10.5px;">닫기 ✕</button>
+                </div>
+                <div class="route-field">
+                    <div class="route-field-label">
+                        <span>출발지</span>
+                        <span id="routeFromMeta" style="color:#6ee7b7;font-weight:500;"></span>
+                    </div>
+                    <div class="route-field-row">
+                        <input id="routeFromInput" class="route-input" type="text" placeholder="출발지 검색 (예: 서울역, 광화문)" autocomplete="off" />
+                        <button type="button" onclick="searchRouteField('from')" style="padding:5px 8px;font-size:11px;">검색</button>
+                        <button type="button" onclick="fillRouteFromCurrent()" style="padding:5px 8px;font-size:11px;background:rgba(16,185,129,.26);border-color:rgba(110,231,183,.45);" title="현재 차량/카메라 좌표를 출발지로 채우기">📍 현재위치</button>
+                    </div>
+                    <div id="routeFromResults" class="route-results"></div>
+                </div>
+                <div class="route-swap-row">
+                    <span style="font-size:10px;color:#94a3b8;">장소 입력 후 Enter 또는 검색 클릭</span>
+                    <button type="button" onclick="swapRouteEndpoints()" style="padding:3px 9px;font-size:11px;" title="출발지와 목적지 바꾸기">⇄ 출발↔도착</button>
+                </div>
+                <div class="route-field">
+                    <div class="route-field-label">
+                        <span>목적지</span>
+                        <span id="routeToMeta" style="color:#7dd3fc;font-weight:500;"></span>
+                    </div>
+                    <div class="route-field-row">
+                        <input id="routeToInput" class="route-input" type="text" placeholder="목적지 검색 (예: 부산역, 강릉 경포대)" autocomplete="off" />
+                        <button type="button" onclick="searchRouteField('to')" style="padding:5px 8px;font-size:11px;">검색</button>
+                    </div>
+                    <div id="routeToResults" class="route-results"></div>
+                </div>
+                <div id="routeFeedback" class="route-feedback"></div>
+                <div class="route-actions">
+                    <button id="btnRouteGo" type="button" class="route-go-btn" onclick="startCustomRouteFromUi()">🚘 경로 만들고 구경하기</button>
+                    <button id="btnRouteCopyLink" type="button" onclick="copyCustomRouteLink()" style="display:none;padding:7px 9px;font-size:11px;background:rgba(99,102,241,.35);border-color:rgba(165,180,252,.55);" title="이 경로 URL 복사">🔗 링크 복사</button>
+                </div>
+            </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div class="title" id="panelTitle">코리아 3D 드라이브</div>
                 <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
                     <button id="btnTour" onclick="onTourBtnClick()" style="padding:3px 8px;font-size:11px;background:rgba(16,185,129,.28);border-color:rgba(110,231,183,.5);">🚘 구경하기 ▾</button>
+                    <button id="btnCustomRoute" onclick="toggleCustomRouteMenu()" style="padding:3px 8px;font-size:11px;background:rgba(14,165,233,.28);border-color:rgba(125,211,252,.5);" title="출발지·목적지 직접 지정 (3D 내비 미리보기)">🧭 경로 ▾</button>
                     <button id="btnTourSwitch" onclick="toggleTourMenu()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(16,185,129,.22);border-color:rgba(110,231,183,.45);" title="다른 구경 코스 선택">코스 ▾</button>
+                    <button id="btnTourSpeed" onclick="cycleTourSpeed()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(245,158,11,.28);border-color:rgba(253,230,138,.5);" title="자율주행 배속 전환 (1x / 2x / 4x)">⏩ 1x</button>
                     <button id="btnTourLoop" onclick="toggleBugakLoop()" style="display:none;padding:3px 7px;font-size:11px;" title="도착 후 왕복/순환 반복 주행">🔁 반복 ON</button>
+                    <button id="btnTourShare" onclick="copyCustomRouteLink()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(99,102,241,.32);border-color:rgba(165,180,252,.55);" title="현재 경로 공유 링크 복사">🔗 링크</button>
                     <button id="btnEnv" onclick="toggleEnvMenu()" style="padding:3px 8px;font-size:11px;background:rgba(99,102,241,.28);border-color:rgba(165,180,252,.5);" title="시간·날씨·배경음악 설정 (T/R/M)">☀️ 환경 ▾</button>
                     <button id="btnSound" onclick="toggleSound()" style="padding:3px 8px;font-size:11px;">🔊 소리</button>
                     <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
@@ -717,6 +915,7 @@
         </div>
     </div>
     <div id="status">브이월드 3D 지도 로딩 중...</div>
+    <div id="camToast"></div>
     <div id="minimapWrap">
         <canvas id="minimapCanvas" width="312" height="312"></canvas>
         <div class="minimap-north">N</div>
@@ -899,10 +1098,11 @@
             { name: '소형', uri: './car_compact.glb?v=2' },
         ];
         const CAM_PRESETS = [
-            { name: '3인칭', dist: 16, pitch: -22, fpv: false },
-            { name: '운전석', dist: 0.4, pitch: -4, fpv: true },
-            { name: '쿼터뷰', dist: 42, pitch: -42, fpv: false },
-            { name: '항공지도', dist: 92, pitch: -72, fpv: false },
+            { name: '3인칭', dist: 16, pitch: -22, fpv: false, cinematic: false },
+            { name: '운전석', dist: 0.4, pitch: -4, fpv: true, cinematic: false },
+            { name: '쿼터뷰', dist: 42, pitch: -42, fpv: false, cinematic: false },
+            { name: '항공지도', dist: 92, pitch: -72, fpv: false, cinematic: false },
+            { name: '시네마틱', dist: 24, pitch: -14, fpv: false, cinematic: true },
         ];
 
         const car = {
@@ -1438,6 +1638,8 @@
                 btnPresets.textContent = '주요 명소 100 ▾';
                 const em = document.getElementById('envMenu');
                 if (em) em.style.display = 'none';
+                const rm = document.getElementById('routeMenu');
+                if (rm) rm.style.display = 'none';
             }
         }
 
@@ -1449,6 +1651,8 @@
                 searchResults.style.display = 'none';
                 const em = document.getElementById('envMenu');
                 if (em) em.style.display = 'none';
+                const rm = document.getElementById('routeMenu');
+                if (rm) rm.style.display = 'none';
             }
         }
 
@@ -1676,6 +1880,10 @@
                 const em = document.getElementById('envMenu');
                 if (em) em.style.display = 'none';
             }
+            if (!e.target.closest('#routeMenu, #btnCustomRoute')) {
+                const rm = document.getElementById('routeMenu');
+                if (rm) rm.style.display = 'none';
+            }
         });
 
         function updateTouchButtonLabels() {
@@ -1711,13 +1919,29 @@
             return (car.mode === 'car' && CAM_PRESETS[car.camMode].fpv) || (car.mode === 'walk' && !!car.walkFpv);
         }
 
+        function isCurrentCinematic() {
+            return car.mode === 'car' && !!CAM_PRESETS[car.camMode].cinematic;
+        }
+
+        let camToastTimer = null;
+        function showCamToast(text) {
+            const el = document.getElementById('camToast');
+            if (!el) return;
+            el.textContent = text;
+            el.classList.add('show');
+            if (camToastTimer) clearTimeout(camToastTimer);
+            camToastTimer = setTimeout(() => {
+                el.classList.remove('show');
+            }, 2200);
+        }
+
         function getDistBounds() {
             if (car.mode === 'walk') return { min: 2.5, max: 80 };
             return { min: 5, max: 120 };
         }
 
         function syncCameraSlidersVisibility() {
-            const showSliders = car.active && !isCurrentFpv();
+            const showSliders = car.active && !isCurrentFpv() && !isCurrentCinematic();
             slidersEl.style.display = showSliders ? 'grid' : 'none';
             const bounds = getDistBounds();
             rngDist.min = String(bounds.min);
@@ -1819,6 +2043,7 @@
                 car.pitchDeg = car.walkFpv ? -4 : -14;
                 setCamPitch(car.pitchDeg);
                 btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
+                showCamToast(`📷 시점: ${car.walkFpv ? '1인칭' : '3인칭'}`);
                 updateEntityVisibility();
                 syncCameraSlidersVisibility();
                 return;
@@ -1827,12 +2052,136 @@
             car.camYawOffset = 0;
             const p = CAM_PRESETS[car.camMode];
             btnCam.textContent = `시점: ${p.name} (V)`;
-            if (!p.fpv) {
+            if (p.cinematic) {
+                cineCam.reset();
+                showCamToast('🎬 시점: 시네마틱');
+            } else {
+                showCamToast(`📷 시점: ${p.name}`);
+            }
+            if (!p.fpv && !p.cinematic) {
                 setCamDist(p.dist);
                 setCamPitch(p.pitch);
             }
             syncCameraSlidersVisibility();
         }
+
+        // Cinematic auto-camera controller (4 smooth shots, 10s each = 40s cycle)
+        const cineCam = (() => {
+            // Each shot: yawOff (rad relative to rear of car; 0=behind, +=right, -=left, PI=front),
+            // dist (m), height (m above car), lookAhead (m along car heading), lookUp (m above car)
+            const SHOTS = [
+                { name: '좌측 후방 로우앵글', yawOff: -0.46, dist: 15.5, height: 4.8,  lookAhead: 12, lookUp: 1.8 },
+                { name: '상공 드론 조감',     yawOff:  0.25, dist: 34.0, height: 42.0, lookAhead: 16, lookUp: 1.0 },
+                { name: '우측 측면 패닝',     yawOff:  1.28, dist: 24.0, height: 9.5,  lookAhead: 10, lookUp: 2.0 },
+                { name: '전방 하이앵글',      yawOff:  2.62, dist: 21.5, height: 11.5, lookAhead: -3, lookUp: 2.2 },
+            ];
+            const SHOT_DURATION = 10.0; // seconds per shot
+            const HOLD_FRAC = 0.62;     // hold & gently breathe for 6.2s, transition smoothly over 3.8s
+            const MIN_TERRAIN_CLEARANCE = 5.5; // meters above globe terrain
+
+            let elapsed = 0;
+            let smoothPos = null;    // { lon, lat, alt }
+            let smoothTarget = null; // { lon, lat, alt }
+
+            function reset() {
+                elapsed = 0;
+                smoothPos = null;
+                smoothTarget = null;
+            }
+
+            function lerp(a, b, t) { return a + (b - a) * t; }
+            function smoothstep(x) {
+                const c = Math.max(0, Math.min(1, x));
+                return c * c * (3 - 2 * c);
+            }
+
+            function stepAndApply(dt, cam) {
+                elapsed += dt;
+                const totalCycle = SHOTS.length * SHOT_DURATION;
+                const cycleT = elapsed % totalCycle;
+                const idx = Math.floor(cycleT / SHOT_DURATION);
+                const nextIdx = (idx + 1) % SHOTS.length;
+                const localFrac = (cycleT - idx * SHOT_DURATION) / SHOT_DURATION;
+                const blend = localFrac <= HOLD_FRAC ? 0 : smoothstep((localFrac - HOLD_FRAC) / (1 - HOLD_FRAC));
+
+                const a = SHOTS[idx];
+                const b = SHOTS[nextIdx];
+
+                // Shortest angular interpolation for yawOff
+                let dYaw = b.yawOff - a.yawOff;
+                while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+                while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+
+                const isTour = typeof bugakTour !== 'undefined' && bugakTour.isActive();
+                // During autonomous tour, pull slightly wider & lower for scenic "drive-meong" framing
+                const distScale = isTour ? 1.22 : 1.0;
+                const heightScale = isTour ? 0.86 : 1.0;
+
+                // Subtle gimbal breathing motion
+                const breatheYaw = Math.sin(elapsed * 0.45) * 0.05;
+                const breatheDist = Math.sin(elapsed * 0.35 + 1.1) * 1.1;
+                const breatheH = Math.cos(elapsed * 0.40) * 0.55;
+
+                const yawOff = a.yawOff + dYaw * blend + breatheYaw;
+                const dist = Math.max(10, (lerp(a.dist, b.dist, blend) + breatheDist) * distScale);
+                const height = Math.max(3.8, (lerp(a.height, b.height, blend) + breatheH) * heightScale);
+                const lookAhead = lerp(a.lookAhead, b.lookAhead, blend) * (isTour ? 1.15 : 1.0);
+                const lookUp = lerp(a.lookUp, b.lookUp, blend);
+
+                // Desired camera position around car (yawOff=0 is directly behind car)
+                const orbitAngle = car.heading + Math.PI + yawOff;
+                const desiredLon = car.lon + (Math.sin(orbitAngle) * dist) / M_PER_DEG_LON;
+                const desiredLat = car.lat + (Math.cos(orbitAngle) * dist) / M_PER_DEG_LAT;
+                const groundAtCam = sampleGlobeHeight(desiredLon, desiredLat);
+                const safeGround = isFinite(groundAtCam) ? groundAtCam : car.h;
+                const desiredAlt = Math.max(car.h + height, safeGround + MIN_TERRAIN_CLEARANCE);
+
+                // Desired look-at target (car + subtle forward offset)
+                const tgtLon = car.lon + (Math.sin(car.heading) * lookAhead) / M_PER_DEG_LON;
+                const tgtLat = car.lat + (Math.cos(car.heading) * lookAhead) / M_PER_DEG_LAT;
+                const tgtAlt = car.h + lookUp;
+
+                // Snap immediately on first frame or large teleport (> 280m)
+                const jumpDist = smoothPos
+                    ? Math.hypot((desiredLon - smoothPos.lon) * M_PER_DEG_LON, (desiredLat - smoothPos.lat) * M_PER_DEG_LAT)
+                    : Infinity;
+
+                if (!smoothPos || !smoothTarget || jumpDist > 280) {
+                    smoothPos = { lon: desiredLon, lat: desiredLat, alt: desiredAlt };
+                    smoothTarget = { lon: tgtLon, lat: tgtLat, alt: tgtAlt };
+                } else {
+                    const posAlpha = 1 - Math.exp(-dt * 2.8);
+                    const tgtAlpha = 1 - Math.exp(-dt * 4.5);
+                    smoothPos.lon += (desiredLon - smoothPos.lon) * posAlpha;
+                    smoothPos.lat += (desiredLat - smoothPos.lat) * posAlpha;
+                    smoothPos.alt += (desiredAlt - smoothPos.alt) * posAlpha;
+
+                    // Re-enforce terrain clearance on smoothed position so camera never clips slopes
+                    const smoothGround = sampleGlobeHeight(smoothPos.lon, smoothPos.lat);
+                    if (isFinite(smoothGround) && smoothPos.alt < smoothGround + MIN_TERRAIN_CLEARANCE) {
+                        smoothPos.alt = smoothGround + MIN_TERRAIN_CLEARANCE;
+                    }
+
+                    smoothTarget.lon += (tgtLon - smoothTarget.lon) * tgtAlpha;
+                    smoothTarget.lat += (tgtLat - smoothTarget.lat) * tgtAlpha;
+                    smoothTarget.alt += (tgtAlt - smoothTarget.alt) * tgtAlpha;
+                }
+
+                const dEast = (smoothTarget.lon - smoothPos.lon) * M_PER_DEG_LON;
+                const dNorth = (smoothTarget.lat - smoothPos.lat) * M_PER_DEG_LAT;
+                const dUp = smoothTarget.alt - smoothPos.alt;
+                const horiz = Math.max(0.5, Math.hypot(dEast, dNorth));
+                const heading = Math.atan2(dEast, dNorth);
+                const pitch = Math.max(-1.42, Math.min(0.35, Math.atan2(dUp, horiz)));
+
+                cam.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(smoothPos.lon, smoothPos.lat, smoothPos.alt),
+                    orientation: { heading, pitch, roll: 0 },
+                });
+            }
+
+            return { reset, stepAndApply };
+        })();
 
         function flyPreset(name) {
             if (!window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') return;
@@ -1991,7 +2340,8 @@
 
         const keys = {};
         window.addEventListener('keydown', (e) => {
-            if (document.activeElement === searchInput) return;
+            const ae = document.activeElement;
+            if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
             if (!e.repeat) {
                 if (e.code === 'KeyB') toggleCar();
@@ -3256,6 +3606,8 @@
                     btnPresets.textContent = '주요 명소 100 ▾';
                     const tm = document.getElementById('tourMenu');
                     if (tm) tm.style.display = 'none';
+                    const rm = document.getElementById('routeMenu');
+                    if (rm) rm.style.display = 'none';
                 }
                 envMenuEl.style.display = open ? 'none' : 'block';
             }
@@ -3549,13 +3901,20 @@
             let loop = true;
             let currentCourse = TOUR_COURSES[0];
             let points = null;
+            let cumDist = null;
+            let totalDistM = 0;
+            let avgSegM = 7;
             let segIdx = 0;
             let dir = 1;
             let manualNoticeUntil = 0;
+            const SPEED_MULTS = [1, 2, 4];
+            let speedMultIdx = 0;
 
             const btnTour = document.getElementById('btnTour');
             const btnSwitch = document.getElementById('btnTourSwitch');
+            const btnSpeed = document.getElementById('btnTourSpeed');
             const btnLoop = document.getElementById('btnTourLoop');
+            const btnShare = document.getElementById('btnTourShare');
             const tourMenuEl = document.getElementById('tourMenu');
 
             function renderMenu() {
@@ -3591,6 +3950,8 @@
                     btnPresets.textContent = '주요 명소 100 ▾';
                     const em = document.getElementById('envMenu');
                     if (em) em.style.display = 'none';
+                    const rm = document.getElementById('routeMenu');
+                    if (rm) rm.style.display = 'none';
                 }
                 tourMenuEl.style.display = open ? 'none' : 'block';
             }
@@ -3625,16 +3986,32 @@
                 );
             }
 
-            // Densify sparse road polyline into smooth ~7m waypoints via Catmull-Rom spline
-            function densifySpline(rawCoords, spacingM = 7) {
+            // Adaptive Catmull-Rom spline densifier: keeps short routes crisp (~7m)
+            // and bounds long-distance routes (e.g. Seoul->Busan) to <= ~5,800 points for memory safety.
+            function densifySpline(rawCoords, spacingM = null) {
                 if (!Array.isArray(rawCoords) || rawCoords.length < 2) return rawCoords || [];
-                const clean = [rawCoords[0]];
+                let rawTotalM = 0;
                 for (let i = 1; i < rawCoords.length; i++) {
-                    if (distMeters(clean[clean.length - 1], rawCoords[i]) >= 1.5) {
+                    rawTotalM += distMeters(rawCoords[i - 1], rawCoords[i]);
+                }
+                let sp = spacingM;
+                if (sp === null || sp === undefined) {
+                    if (rawTotalM <= 10000) sp = 7;
+                    else if (rawTotalM <= 40000) sp = 14;
+                    else if (rawTotalM <= 150000) sp = 28;
+                    else sp = Math.max(45, Math.ceil(rawTotalM / 5500));
+                }
+                const minRawGap = Math.max(1.5, sp * 0.35);
+                const clean = [rawCoords[0]];
+                for (let i = 1; i < rawCoords.length - 1; i++) {
+                    if (distMeters(clean[clean.length - 1], rawCoords[i]) >= minRawGap) {
                         clean.push(rawCoords[i]);
                     }
                 }
+                const lastRaw = rawCoords[rawCoords.length - 1];
+                if (distMeters(clean[clean.length - 1], lastRaw) >= 0.5) clean.push(lastRaw);
                 if (clean.length < 2) return clean;
+
                 const out = [clean[0]];
                 for (let i = 0; i < clean.length - 1; i++) {
                     const p0 = clean[Math.max(0, i - 1)];
@@ -3642,7 +4019,7 @@
                     const p2 = clean[i + 1];
                     const p3 = clean[Math.min(clean.length - 1, i + 2)];
                     const segLen = distMeters(p1, p2);
-                    const steps = Math.max(1, Math.round(segLen / spacingM));
+                    const steps = Math.max(1, Math.min(24, Math.round(segLen / sp)));
                     for (let s = 1; s <= steps; s++) {
                         const t = s / steps;
                         out.push([
@@ -3652,6 +4029,34 @@
                     }
                 }
                 return out;
+            }
+
+            function buildCumDist(pts) {
+                const arr = new Float64Array(pts.length);
+                let acc = 0;
+                arr[0] = 0;
+                for (let i = 1; i < pts.length; i++) {
+                    acc += distMeters(pts[i - 1], pts[i]);
+                    arr[i] = acc;
+                }
+                return { arr, total: acc, avg: pts.length > 1 ? acc / (pts.length - 1) : 7 };
+            }
+
+            function formatRemDist(meters) {
+                if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+                return `${Math.max(0, Math.round(meters))} m`;
+            }
+
+            function findNearestPreset(lon, lat) {
+                let best = TOUR_COURSES[0];
+                let bestD = Infinity;
+                TOUR_COURSES.forEach((c) => {
+                    const wp = c.waypoints && c.waypoints[0];
+                    if (!wp) return;
+                    const d = distMeters([lon, lat], wp);
+                    if (d < bestD) { bestD = d; best = c; }
+                });
+                return { course: best, distM: bestD };
             }
 
             async function loadRoute(course) {
@@ -3709,31 +4114,30 @@
                 if (btnSwitch) {
                     btnSwitch.style.display = active ? '' : 'none';
                 }
+                if (btnSpeed) {
+                    btnSpeed.style.display = active ? '' : 'none';
+                    const mult = SPEED_MULTS[speedMultIdx];
+                    btnSpeed.textContent = `⏩ ${mult}x`;
+                    btnSpeed.style.background = mult > 1 ? 'rgba(245, 158, 11, .55)' : 'rgba(245, 158, 11, .26)';
+                }
                 if (btnLoop) {
                     btnLoop.style.display = active ? '' : 'none';
                     const label = currentCourse && currentCourse.circular ? '순환' : '왕복';
                     btnLoop.textContent = loop ? `🔁 ${label} ON` : `🔁 ${label} OFF`;
                     btnLoop.style.background = loop ? 'rgba(59, 130, 246, .45)' : 'rgba(255, 255, 255, .1)';
                 }
+                if (btnShare) {
+                    btnShare.style.display = (active && currentCourse && currentCourse.isCustom) ? '' : 'none';
+                }
             }
 
-            async function startCourse(courseId = 'bugak') {
-                if (!window.ws3d || !ws3d.viewer || loading) return;
-                const course = TOUR_COURSES.find((c) => c.id === courseId) || TOUR_COURSES[0];
-                currentCourse = course;
-                active = false;
-                loading = true;
-                syncUi();
-                statusEl.textContent = `🚘 ${course.name} 도로 경로를 불러오는 중...`;
-                const route = await loadRoute(course);
-                loading = false;
-                if (!route || route.length < 3) {
-                    syncUi();
-                    statusEl.textContent = `${course.name} 경로 로드에 실패했습니다.`;
-                    return;
-                }
-
+            function launchRoutePoints(course, route) {
                 points = route;
+                const cd = buildCumDist(route);
+                cumDist = cd.arr;
+                totalDistM = cd.total;
+                avgSegM = Math.max(2, cd.avg);
+
                 initCarEntity();
                 if (car.mode !== 'car') setMode('car');
 
@@ -3748,11 +4152,12 @@
                 car.lat = p0[1];
                 car.heading = bearingRad(p0, p1);
                 car.camYawOffset = 0;
-                car.speed = Math.min(8.0, (course.speedKmh / 3.6) * 0.45);
+                car.speed = Math.min(12.0, ((course.speedKmh || 36) / 3.6) * 0.45 * SPEED_MULTS[speedMultIdx]);
                 car.roll = 0;
                 cachedBridgeLift = 0;
                 bridgeMissCount = 0;
                 smoothCamAlt = null;
+                if (typeof cineCam !== 'undefined') cineCam.reset();
                 car.h = sampleGround(car.lon, car.lat, true);
 
                 // Move camera immediately so terrain/bridge tiles stream in at the course start
@@ -3777,6 +4182,97 @@
 
                 active = true;
                 syncUi();
+            }
+
+            async function startCourse(courseId = 'bugak') {
+                if (!window.ws3d || !ws3d.viewer || loading) return;
+                const course = TOUR_COURSES.find((c) => c.id === courseId) || TOUR_COURSES[0];
+                currentCourse = course;
+                active = false;
+                loading = true;
+                syncUi();
+                statusEl.textContent = `🚘 ${course.name} 도로 경로를 불러오는 중...`;
+                const route = await loadRoute(course);
+                loading = false;
+                if (!route || route.length < 3) {
+                    syncUi();
+                    statusEl.textContent = `${course.name} 경로 로드에 실패했습니다.`;
+                    return;
+                }
+                launchRoutePoints(course, route);
+            }
+
+            async function startCustomCourse(from, to) {
+                if (!window.ws3d || !ws3d.viewer) {
+                    return { ok: false, error: '3D 지도가 아직 로딩 중입니다. 잠시 후 다시 시도해 주세요.' };
+                }
+                if (loading) return { ok: false, error: '이미 경로를 불러오는 중입니다.' };
+                const straightM = distMeters([from.lon, from.lat], [to.lon, to.lat]);
+                if (straightM < 30) {
+                    return { ok: false, error: '출발지와 목적지가 너무 가깝습니다. 다른 장소를 선택해 주세요.' };
+                }
+
+                active = false;
+                loading = true;
+                syncUi();
+                statusEl.textContent = `🧭 ${from.name} → ${to.name} 도로 경로를 계산하는 중...`;
+
+                try {
+                    const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`;
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 10000);
+                    const res = await fetch(url, { signal: ctrl.signal });
+                    clearTimeout(timer);
+                    if (!res.ok) throw new Error('OSRM HTTP ' + res.status);
+                    const data = await res.json();
+                    const r0 = data && data.routes && data.routes[0];
+                    const coords = r0 && r0.geometry && r0.geometry.coordinates;
+                    if (!r0 || !Array.isArray(coords) || coords.length < 2) {
+                        throw new Error('NO_ROUTE');
+                    }
+
+                    const distM = r0.distance || 0;
+                    const durS = r0.duration || 0;
+                    const dense = densifySpline(coords, null);
+                    if (dense.length < 3) throw new Error('NO_ROUTE');
+
+                    const avgKmh = durS > 0 ? (distM / durS) * 3.6 : 55;
+                    const cruiseKmh = Math.round(Math.max(42, Math.min(92, avgKmh * 1.15)));
+                    const course = {
+                        id: `custom_${Date.now()}`,
+                        isCustom: true,
+                        from,
+                        to,
+                        name: `${from.name} → ${to.name}`,
+                        speedKmh: cruiseKmh,
+                        legOut: `${from.name} → ${to.name}`,
+                        legBack: `${to.name} → ${from.name}`,
+                        circular: false,
+                        bridgeHint: true,
+                        distanceM: distM,
+                        durationS: durS,
+                    };
+                    currentCourse = course;
+                    loading = false;
+                    launchRoutePoints(course, dense);
+                    return { ok: true, distanceM: distM, durationS: durS, pointsCount: dense.length };
+                } catch (err) {
+                    loading = false;
+                    syncUi();
+                    const near = findNearestPreset(from.lon, from.lat);
+                    const msg = (err && err.name === 'AbortError')
+                        ? '경로 조회 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.'
+                        : '도로 경로를 찾을 수 없습니다. (도로가 없는 섬·바다·산악 구간이거나 길찾기 서버 응답 오류일 수 있습니다.)';
+                    statusEl.textContent = `⚠️ ${msg}`;
+                    return { ok: false, error: msg, nearest: near };
+                }
+            }
+
+            function cycleSpeed() {
+                speedMultIdx = (speedMultIdx + 1) % SPEED_MULTS.length;
+                syncUi();
+                const mult = SPEED_MULTS[speedMultIdx];
+                showCamToast(`⏩ 자율주행 배속: ${mult}x`);
             }
 
             function stop(reason = 'user') {
@@ -3822,9 +4318,11 @@
                 const endIdx = dir > 0 ? lastIdx : 0;
                 const remSteps = Math.abs(endIdx - segIdx);
 
-                // Look ahead 2~3 waypoints (~14~21m) for smooth cornering at higher speeds
-                const baseCruise = (currentCourse.speedKmh || 36) / 3.6;
-                const lookSteps = baseCruise > 14 ? 3 : 2;
+                // Look ahead proportionally to speed & segment spacing for smooth cornering at 1x/2x/4x
+                const mult = SPEED_MULTS[speedMultIdx];
+                const baseCruise = ((currentCourse.speedKmh || 36) / 3.6) * mult;
+                const lookDistM = Math.max(14, Math.min(95, baseCruise * 0.65));
+                const lookSteps = Math.max(2, Math.min(10, Math.round(lookDistM / avgSegM)));
                 const lookIdx = Math.max(0, Math.min(lastIdx, segIdx + dir * lookSteps));
                 const curPos = [car.lon, car.lat];
                 const lookPt = points[lookIdx];
@@ -3832,23 +4330,24 @@
                 const headingErr = wrapAngle(targetHeading - car.heading);
 
                 // Smooth heading interpolation & gentle body roll in corners
-                car.heading += headingErr * Math.min(1, dt * 4.8);
+                car.heading += headingErr * Math.min(1, dt * (4.8 + (mult - 1) * 1.1));
                 const targetRoll = Math.max(-0.06, Math.min(0.06, -headingErr * 0.14));
                 car.roll += (targetRoll - car.roll) * Math.min(1, dt * 6);
 
                 // Course-specific cruise speed, slow gently on sharp curves & near destination
-                const cornerFactor = Math.max(0.62, 1 - Math.abs(headingErr) * 0.45);
+                const cornerFactor = Math.max(0.58, 1 - Math.abs(headingErr) * 0.45);
                 let targetSpeed = baseCruise * cornerFactor;
-                if (remSteps < 16 && !(currentCourse.circular && loop)) {
-                    const decelFrac = remSteps / 16;
+                const decelSteps = Math.max(8, Math.round(110 / avgSegM));
+                if (remSteps < decelSteps && !(currentCourse.circular && loop)) {
+                    const decelFrac = remSteps / decelSteps;
                     targetSpeed = loop ? Math.max(3.2, targetSpeed * decelFrac) : Math.max(0.8, targetSpeed * decelFrac);
                 }
-                car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 2.8);
+                car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 3.0);
 
-                // Advance along polyline waypoints smoothly
+                // Advance along polyline waypoints smoothly (generous guard for 4x high-speed playback)
                 let moveRemain = Math.max(0, car.speed * dt);
                 let guard = 0;
-                while (moveRemain > 0 && guard++ < 8) {
+                while (moveRemain > 0 && guard++ < 64) {
                     const stepTargetIdx = Math.max(0, Math.min(lastIdx, segIdx + dir));
                     const targetPt = points[stepTargetIdx];
                     const d = distMeters([car.lon, car.lat], targetPt);
@@ -3890,29 +4389,364 @@
 
             function getStatusText() {
                 if (!points || points.length < 2) return '';
-                const pct = Math.round((dir > 0 ? segIdx : (points.length - 1 - segIdx)) / (points.length - 1) * 100);
+                let remM = 0;
+                let pct = 0;
+                if (cumDist && totalDistM > 0) {
+                    const curD = cumDist[segIdx] || 0;
+                    const traveled = dir > 0 ? curD : (totalDistM - curD);
+                    remM = Math.max(0, totalDistM - traveled);
+                    pct = Math.max(0, Math.min(100, Math.round((traveled / totalDistM) * 100)));
+                } else {
+                    pct = Math.round((dir > 0 ? segIdx : (points.length - 1 - segIdx)) / (points.length - 1) * 100);
+                }
+                const mult = SPEED_MULTS[speedMultIdx];
                 const leg = dir > 0 ? currentCourse.legOut : currentCourse.legBack;
                 const kmh = Math.abs(car.speed * 3.6).toFixed(1);
-                return `🚘 ${currentCourse.name} · ${kmh} km/h · ${pct}% (${leg}) · WASD/방향키로 수동 전환`;
+                const multTag = mult > 1 ? ` (${mult}x)` : '';
+                const cineTag = isCurrentCinematic() ? ' · 🎬 시네마틱' : '';
+                if (currentCourse.isCustom) {
+                    return `🧭 ${leg} · ${kmh} km/h${multTag} · ${pct}% · 남은 ${formatRemDist(remM)}${cineTag} · WASD로 수동 전환`;
+                }
+                return `🚘 ${currentCourse.name} · ${kmh} km/h${multTag} · ${pct}% · 남은 ${formatRemDist(remM)} (${leg})${cineTag}`;
             }
 
             renderMenu();
             return {
                 startCourse,
+                startCustomCourse,
                 stop,
                 onButtonClick,
                 toggleMenu,
                 toggleLoop,
+                cycleSpeed,
                 step,
                 isActive: () => active,
                 isBridgeMode: () => active && !!(currentCourse && currentCourse.bridgeHint),
                 getStatusText,
+                getCurrentCourse: () => currentCourse,
                 hasManualNotice: () => performance.now() < manualNoticeUntil,
             };
         })();
         function onTourBtnClick() { bugakTour.onButtonClick(); }
         function toggleTourMenu() { bugakTour.toggleMenu(); }
         function toggleBugakLoop() { bugakTour.toggleLoop(); }
+        function cycleTourSpeed() { bugakTour.cycleSpeed(); }
+
+        // =========================================================================
+        // Custom Route Builder (3D Navi Preview) + URL Sharing
+        // =========================================================================
+        const customRoute = (() => {
+            const menuEl = document.getElementById('routeMenu');
+            const fromInput = document.getElementById('routeFromInput');
+            const toInput = document.getElementById('routeToInput');
+            const fromResEl = document.getElementById('routeFromResults');
+            const toResEl = document.getElementById('routeToResults');
+            const fromMetaEl = document.getElementById('routeFromMeta');
+            const toMetaEl = document.getElementById('routeToMeta');
+            const fbEl = document.getElementById('routeFeedback');
+            const btnGo = document.getElementById('btnRouteGo');
+            const btnCopy = document.getElementById('btnRouteCopyLink');
+
+            let fromPt = null; // { name, lon, lat }
+            let toPt = null;   // { name, lon, lat }
+            let lastShareUrl = '';
+
+            function updateFieldUi() {
+                if (fromInput) fromInput.classList.toggle('picked', !!fromPt);
+                if (toInput) toInput.classList.toggle('picked', !!toPt);
+                if (fromMetaEl) fromMetaEl.textContent = fromPt ? `✓ ${fromPt.lat.toFixed(4)}, ${fromPt.lon.toFixed(4)}` : '';
+                if (toMetaEl) toMetaEl.textContent = toPt ? `✓ ${toPt.lat.toFixed(4)}, ${toPt.lon.toFixed(4)}` : '';
+                if (btnCopy) btnCopy.style.display = (fromPt && toPt) ? '' : 'none';
+            }
+
+            function setFeedback(type, html) {
+                if (!fbEl) return;
+                if (!html) {
+                    fbEl.style.display = 'none';
+                    fbEl.innerHTML = '';
+                    fbEl.className = 'route-feedback';
+                    return;
+                }
+                fbEl.className = 'route-feedback' + (type ? ` ${type}` : '');
+                fbEl.innerHTML = html;
+                fbEl.style.display = 'block';
+            }
+
+            function formatDuration(sec) {
+                const mins = Math.max(1, Math.round(sec / 60));
+                if (mins < 60) return `약 ${mins}분`;
+                const h = Math.floor(mins / 60);
+                const m = mins % 60;
+                return m > 0 ? `약 ${h}시간 ${m}분` : `약 ${h}시간`;
+            }
+
+            function buildShareUrl(f, t) {
+                const params = new URLSearchParams();
+                params.set('from', `${f.lon.toFixed(5)},${f.lat.toFixed(5)}`);
+                params.set('to', `${t.lon.toFixed(5)},${t.lat.toFixed(5)}`);
+                params.set('fn', f.name);
+                params.set('tn', t.name);
+                return `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+            }
+
+            function pickEndpoint(which, item) {
+                const pt = { name: item.title || item.name, lon: item.lon, lat: item.lat };
+                if (which === 'from') {
+                    fromPt = pt;
+                    if (fromInput) fromInput.value = pt.name;
+                    if (fromResEl) fromResEl.style.display = 'none';
+                } else {
+                    toPt = pt;
+                    if (toInput) toInput.value = pt.name;
+                    if (toResEl) toResEl.style.display = 'none';
+                }
+                if (fromPt && toPt) lastShareUrl = buildShareUrl(fromPt, toPt);
+                updateFieldUi();
+            }
+
+            async function searchPlaces(query) {
+                const q = query.trim();
+                if (!q) return [];
+                // Include matching built-in LANDMARKS first for instant offline-friendly hits
+                const qLow = q.toLowerCase();
+                const localHits = Object.values(LANDMARKS)
+                    .filter((lm) => lm.name.toLowerCase().includes(qLow) || lm.region.toLowerCase().includes(qLow))
+                    .slice(0, 3)
+                    .map((lm) => ({ title: lm.name, addr: `주요 명소 · ${lm.region}`, lon: lm.lon, lat: lm.lat }));
+                let remoteHits = [];
+                try {
+                    remoteHits = normalizeItems(await jsonpSearch('place', '', q), 'place');
+                    if (remoteHits.length === 0) remoteHits = normalizeItems(await jsonpSearch('address', 'road', q), 'address');
+                    if (remoteHits.length === 0) remoteHits = normalizeItems(await jsonpSearch('address', 'parcel', q), 'address');
+                } catch (_) {}
+                // Deduplicate by close title+coords
+                const merged = [...localHits];
+                remoteHits.forEach((it) => {
+                    const dup = merged.some((m) => Math.abs(m.lon - it.lon) < 0.0008 && Math.abs(m.lat - it.lat) < 0.0008);
+                    if (!dup) merged.push(it);
+                });
+                return merged.slice(0, 7);
+            }
+
+            async function searchField(which) {
+                const input = which === 'from' ? fromInput : toInput;
+                const resEl = which === 'from' ? fromResEl : toResEl;
+                const otherResEl = which === 'from' ? toResEl : fromResEl;
+                if (!input || !resEl) return;
+                if (otherResEl) otherResEl.style.display = 'none';
+                const q = input.value.trim();
+                if (!q) {
+                    resEl.style.display = 'none';
+                    return;
+                }
+                resEl.innerHTML = '<div class="search-msg">검색 중...</div>';
+                resEl.style.display = 'block';
+                const items = await searchPlaces(q);
+                if (items.length === 0) {
+                    resEl.innerHTML = '<div class="search-msg">검색 결과가 없습니다. 다른 키워드로 검색해 보세요.</div>';
+                    return;
+                }
+                resEl.innerHTML = '';
+                items.forEach((it) => {
+                    const row = document.createElement('div');
+                    row.className = 'search-item';
+                    row.innerHTML = `<div class="search-item-title">${it.title}</div><div class="search-item-addr">${it.addr || ''}</div>`;
+                    row.onclick = () => pickEndpoint(which, it);
+                    resEl.appendChild(row);
+                });
+            }
+
+            function fillFromCurrent() {
+                let lon = car.lon, lat = car.lat;
+                let label = (currentPlace && currentPlace.name) ? `현재 위치 (${currentPlace.name})` : '현재 위치';
+                if (!car.active && window.ws3d && ws3d.viewer && ws3d.viewer.camera) {
+                    try {
+                        const cPos = ws3d.viewer.camera.positionCartographic;
+                        if (cPos) {
+                            lon = Cesium.Math.toDegrees(cPos.longitude);
+                            lat = Cesium.Math.toDegrees(cPos.latitude);
+                            label = `현재 위치 (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+                        }
+                    } catch (_) {}
+                }
+                pickEndpoint('from', { name: label, lon, lat });
+                setFeedback('', '');
+            }
+
+            function swapEndpoints() {
+                const tmp = fromPt;
+                fromPt = toPt;
+                toPt = tmp;
+                if (fromInput && toInput) {
+                    const tv = fromInput.value;
+                    fromInput.value = toInput.value;
+                    toInput.value = tv;
+                }
+                if (fromPt && toPt) lastShareUrl = buildShareUrl(fromPt, toPt);
+                updateFieldUi();
+            }
+
+            async function startFromUi() {
+                setFeedback('', '');
+                // Auto-resolve typed text if user didn't click a dropdown item yet
+                if (!fromPt && fromInput && fromInput.value.trim()) {
+                    const hits = await searchPlaces(fromInput.value);
+                    if (hits.length > 0) pickEndpoint('from', hits[0]);
+                }
+                if (!toPt && toInput && toInput.value.trim()) {
+                    const hits = await searchPlaces(toInput.value);
+                    if (hits.length > 0) pickEndpoint('to', hits[0]);
+                }
+                if (!fromPt || !toPt) {
+                    setFeedback('err', '출발지와 목적지를 모두 선택해 주세요. (입력 후 검색 또는 📍 현재위치 버튼 사용)');
+                    return;
+                }
+                await runRoute(fromPt, toPt, true);
+            }
+
+            async function runRoute(f, t, closeOnSuccess = true) {
+                fromPt = f;
+                toPt = t;
+                if (fromInput) fromInput.value = f.name;
+                if (toInput) toInput.value = t.name;
+                updateFieldUi();
+
+                if (btnGo) { btnGo.disabled = true; btnGo.textContent = '⏳ 경로 계산 중...'; }
+                const res = await bugakTour.startCustomCourse(f, t);
+                if (btnGo) { btnGo.disabled = false; btnGo.textContent = '🚘 경로 만들고 구경하기'; }
+
+                if (res && res.ok) {
+                    lastShareUrl = buildShareUrl(f, t);
+                    try {
+                        window.history.replaceState(null, '', lastShareUrl);
+                    } catch (_) {}
+                    const km = (res.distanceM / 1000).toFixed(1);
+                    const dur = formatDuration(res.durationS);
+                    setFeedback('ok', `✅ 경로 생성 완료 · 총 <b>${km} km</b> · ${dur} (1x/2x/4x 배속 조절 가능)`);
+                    updateFieldUi();
+                    if (closeOnSuccess && menuEl) {
+                        setTimeout(() => { menuEl.style.display = 'none'; }, 700);
+                    }
+                } else {
+                    const near = res && res.nearest && res.nearest.course;
+                    const errText = (res && res.error) || '경로를 찾을 수 없습니다.';
+                    let html = `<div>⚠️ ${errText}</div>`;
+                    if (near) {
+                        html += `<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
+                            `<span style="color:#fde68a;">가까운 추천 코스: <b>${near.name}</b></span>` +
+                            `<button type="button" id="btnNearPresetGo" style="padding:3px 8px;font-size:10.5px;background:rgba(16,185,129,.38);border-color:rgba(110,231,183,.6);">바로 출발</button>` +
+                            `</div>`;
+                    }
+                    setFeedback('err', html);
+                    const nearBtn = document.getElementById('btnNearPresetGo');
+                    if (nearBtn && near) {
+                        nearBtn.onclick = () => {
+                            if (menuEl) menuEl.style.display = 'none';
+                            bugakTour.startCourse(near.id);
+                        };
+                    }
+                }
+            }
+
+            async function copyLink() {
+                const cur = bugakTour.getCurrentCourse();
+                let url = lastShareUrl;
+                if (cur && cur.isCustom && cur.from && cur.to) {
+                    url = buildShareUrl(cur.from, cur.to);
+                } else if (fromPt && toPt) {
+                    url = buildShareUrl(fromPt, toPt);
+                }
+                if (!url) return;
+                try {
+                    await navigator.clipboard.writeText(url);
+                } catch (_) {
+                    const ta = document.createElement('textarea');
+                    ta.value = url;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); } catch (__) {}
+                    document.body.removeChild(ta);
+                }
+                showCamToast('🔗 코스 공유 링크가 복사되었습니다!');
+                statusEl.textContent = '🔗 코스 링크 복사 완료! 링크를 열면 바로 같은 경로로 구경 주행이 시작됩니다.';
+            }
+
+            function toggleMenu() {
+                if (!menuEl) return;
+                const open = menuEl.style.display === 'block';
+                if (!open) {
+                    presetMenu.style.display = 'none';
+                    searchResults.style.display = 'none';
+                    btnPresets.textContent = '주요 명소 100 ▾';
+                    const tm = document.getElementById('tourMenu');
+                    if (tm) tm.style.display = 'none';
+                    const em = document.getElementById('envMenu');
+                    if (em) em.style.display = 'none';
+                }
+                menuEl.style.display = open ? 'none' : 'block';
+            }
+
+            function parseCoordParam(val) {
+                if (!val) return null;
+                const parts = val.split(',').map((s) => parseFloat(s.trim()));
+                if (parts.length !== 2 || !isFinite(parts[0]) || !isFinite(parts[1])) return null;
+                if (parts[0] < -180 || parts[0] > 180 || parts[1] < -90 || parts[1] > 90) return null;
+                return { lon: parts[0], lat: parts[1] };
+            }
+
+            function tryAutoStartFromUrl() {
+                try {
+                    const sp = new URLSearchParams(window.location.search);
+                    const fCoord = parseCoordParam(sp.get('from'));
+                    const tCoord = parseCoordParam(sp.get('to'));
+                    if (!fCoord || !tCoord) return false;
+                    const fn = (sp.get('fn') || '출발지').slice(0, 40);
+                    const tn = (sp.get('tn') || '목적지').slice(0, 40);
+                    runRoute(
+                        { name: fn, lon: fCoord.lon, lat: fCoord.lat },
+                        { name: tn, lon: tCoord.lon, lat: tCoord.lat },
+                        true
+                    );
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            // Input event bindings
+            if (fromInput) {
+                fromInput.addEventListener('input', () => { fromPt = null; updateFieldUi(); });
+                fromInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); searchField('from'); }
+                    e.stopPropagation();
+                });
+            }
+            if (toInput) {
+                toInput.addEventListener('input', () => { toPt = null; updateFieldUi(); });
+                toInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); searchField('to'); }
+                    e.stopPropagation();
+                });
+            }
+
+            return {
+                toggleMenu,
+                searchField,
+                fillFromCurrent,
+                swapEndpoints,
+                startFromUi,
+                copyLink,
+                tryAutoStartFromUrl,
+            };
+        })();
+        function toggleCustomRouteMenu() { customRoute.toggleMenu(); }
+        function searchRouteField(which) { customRoute.searchField(which); }
+        function fillRouteFromCurrent() { customRoute.fillFromCurrent(); }
+        function swapRouteEndpoints() { customRoute.swapEndpoints(); }
+        function startCustomRouteFromUi() { customRoute.startFromUi(); }
+        function copyCustomRouteLink() { customRoute.copyLink(); }
 
         let lastT = performance.now();
         function tick(now) {
@@ -3961,7 +4795,9 @@
                     const camHeading = car.heading + car.camYawOffset;
                     const s = Math.sin(camHeading), c = Math.cos(camHeading);
                     const preset = CAM_PRESETS[car.camMode];
-                    if (preset.fpv) {
+                    if (preset.cinematic) {
+                        cineCam.stepAndApply(dt, cam);
+                    } else if (preset.fpv) {
                         const cLon = car.lon + (Math.sin(car.heading) * 0.3) / M_PER_DEG_LON;
                         const cLat = car.lat + (Math.cos(car.heading) * 0.3) / M_PER_DEG_LAT;
                         const cAlt = car.h + 1.55 * car.scale;
@@ -3990,7 +4826,8 @@
                     } else {
                         const kmh = Math.abs(car.speed * 3.6).toFixed(1);
                         const notice = bugakTour.hasManualNotice() ? ' · 수동 운전 전환' : '';
-                        statusEl.textContent = `🚗 ${CAR_TYPES[car.typeIdx].name} · ${kmh} km/h · 방향 ${compassLabel(car.heading)} · 거리 ${Math.round(car.dist)}m · 각도 ${Math.round(car.pitchDeg)}°${notice}`;
+                        const camMeta = preset.cinematic ? ' · 🎬 시네마틱' : ` · 거리 ${Math.round(car.dist)}m · 각도 ${Math.round(car.pitchDeg)}°`;
+                        statusEl.textContent = `🚗 ${CAR_TYPES[car.typeIdx].name} · ${kmh} km/h · 방향 ${compassLabel(car.heading)}${camMeta}${notice}`;
                     }
                 } else if (car.mode === 'walk') {
                     // Right buttons: touchAccel = 달리기, touchBrake = 점프
@@ -4295,7 +5132,10 @@
                 setTimeout(tuneBuildingRetention, 8000);
                 initCarEntity();
                 if (typeof envSystem !== 'undefined') envSystem.onViewerReady();
-                statusEl.textContent = '준비 완료 · B 키 또는 [🚗 주행 시작] 버튼으로 출발하세요!';
+                const autoStarted = typeof customRoute !== 'undefined' && customRoute.tryAutoStartFromUrl();
+                if (!autoStarted) {
+                    statusEl.textContent = '준비 완료 · B 키 또는 [🚗 주행 시작] 버튼으로 출발하세요!';
+                }
                 requestAnimationFrame(tick);
             };
             vw.ws3dInitCallBack = onReady;
