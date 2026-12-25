@@ -754,8 +754,9 @@
                         if (extraModels.droneParts && extraModels.droneParts.length) exclude.push(...extraModels.droneParts);
                     }
                     const mh = scene.sampleHeight(carto, exclude);
-                    if (typeof mh === 'number' && isFinite(mh) && mh > globeH + 1.2) {
-                        // Snap onto actual bridge decks & overpasses while ignoring steep terrain noise & tall building roofs
+                    const minLift = car.mode === 'walk' ? 0.15 : 1.2;
+                    if (typeof mh === 'number' && isFinite(mh) && mh > globeH + minLift) {
+                        // Snap onto sidewalks/bridge decks while ignoring steep terrain noise & tall building roofs
                         const stepUp = mh - car.h;
                         if (stepUp < 10) {
                             nextLift = mh - globeH;
@@ -1468,7 +1469,7 @@
                 el.style.display = showCarScale ? '' : 'none';
             });
             if (window.ws3d && ws3d.viewer && ws3d.viewer.camera && ws3d.viewer.camera.frustum) {
-                ws3d.viewer.camera.frustum.near = isCurrentFpv() ? 0.45 : 1.5;
+                ws3d.viewer.camera.frustum.near = (isCurrentFpv() || car.mode === 'walk') ? 0.45 : 1.5;
             }
             smoothCamAlt = null;
         }
@@ -1513,13 +1514,15 @@
 
             if (target === 'car') {
                 btnCam.textContent = `시점: ${CAM_PRESETS[car.camMode].name} (V)`;
-                car.h = sampleGround(car.lon, car.lat);
+                cachedBridgeLift = 0;
+                car.h = sampleGround(car.lon, car.lat, true);
                 if (prevMode !== 'car') { car.dist = 16; car.pitchDeg = -22; }
                 setCamDist(car.dist);
                 setCamPitch(car.pitchDeg);
                 hintEl.textContent = 'W/S 가속·후진 · A/D 조향 · 드래그: 시점 회전/각도 · 휠: 줌 · 더블클릭: 정면 · V 시점';
             } else if (target === 'walk') {
-                car.h = sampleGround(car.lon, car.lat);
+                cachedBridgeLift = 0;
+                car.h = sampleGround(car.lon, car.lat, true);
                 car.dist = 5.5;
                 car.pitchDeg = car.walkFpv ? -4 : -14;
                 btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
@@ -2297,6 +2300,10 @@
                     sfx.update('walk', 0);
 
                     if (extraModels.walkGlb && extraModels.walkPrimitive) {
+                        const shouldShowWalk = !car.walkFpv;
+                        if (extraModels.walkPrimitive.show !== shouldShowWalk) {
+                            extraModels.walkPrimitive.show = shouldShowWalk;
+                        }
                         const wantAnim = (car.walkY > 0.05 || car.walkVy > 0)
                             ? 'jump'
                             : (Math.abs(fwd) > 0.08 ? (running ? 'run' : 'walk') : 'idle');
