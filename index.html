@@ -791,7 +791,26 @@
             droneParts: [],
             rotorAngle: 0,
             walkSwing: 0,
+            walkAnim: null,
         };
+
+        const WALK_ANIM_INDEX = { idle: 0, walk: 1, run: 2, jump: 6 };
+        function setWalkAnimation(nextAnim) {
+            const m = extraModels.walkPrimitive;
+            if (!m || !m.activeAnimations || extraModels.walkAnim === nextAnim) return;
+            extraModels.walkAnim = nextAnim;
+            try {
+                m.activeAnimations.removeAll();
+                const loop = nextAnim === 'jump'
+                    ? Cesium.ModelAnimationLoop.NONE
+                    : Cesium.ModelAnimationLoop.REPEAT;
+                let added = null;
+                try { added = m.activeAnimations.add({ name: nextAnim, loop }); } catch (_) {}
+                if (!added && typeof WALK_ANIM_INDEX[nextAnim] === 'number') {
+                    m.activeAnimations.add({ index: WALK_ANIM_INDEX[nextAnim], loop });
+                }
+            } catch (_) {}
+        }
 
         function loadGlbPrimitive(uri, onReady, onError) {
             if (!window.ws3d || !ws3d.viewer || typeof Cesium === 'undefined') {
@@ -852,11 +871,7 @@
                     extraModels.walkScale = autoScale;
                     extraModels.walkGlb = true;
                     extraModels.walkStatus = 'glb';
-                    try {
-                        if (m.activeAnimations && typeof m.activeAnimations.addAll === 'function') {
-                            m.activeAnimations.addAll({ loop: Cesium.ModelAnimationLoop.REPEAT });
-                        }
-                    } catch (_) {}
+                    setWalkAnimation('idle');
                     updateEntityVisibility();
                 },
                 (err) => {
@@ -2280,6 +2295,10 @@
                     sfx.update('walk', 0);
 
                     if (extraModels.walkGlb && extraModels.walkPrimitive) {
+                        const wantAnim = (car.walkY > 0.05 || car.walkVy > 0)
+                            ? 'jump'
+                            : (Math.abs(fwd) > 0.08 ? (running ? 'run' : 'walk') : 'idle');
+                        setWalkAnimation(wantAnim);
                         extraModels.walkPrimitive.modelMatrix = Cesium.Transforms.headingPitchRollToFixedFrame(
                             Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + car.walkY),
                             new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, 0, 0)
