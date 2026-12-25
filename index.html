@@ -2445,7 +2445,9 @@
                 el.textContent = '지역 캐시: 활성화 중';
                 return;
             }
-            el.textContent = `지역 캐시: ${stats.entries.toLocaleString()}개 저장 · 재사용 ${stats.hits.toLocaleString()}회`;
+            const b = typeof stats.buildings === 'number' ? stats.buildings : 0;
+            const t = typeof stats.tiles === 'number' ? stats.tiles : stats.entries;
+            el.textContent = `건물 ${b.toLocaleString()}개 · 지형 ${t.toLocaleString()}개 저장 · 재사용 ${stats.hits.toLocaleString()}회`;
         }
 
         async function clearTileCache(e) {
@@ -2454,20 +2456,56 @@
             const res = await sendSwMessage({ type: 'CLEAR_TILE_CACHE' });
             if (res && res.ok) {
                 refreshCacheInfo();
-                statusEl.textContent = '🧹 저장된 지역 타일 캐시를 비웠습니다.';
+                statusEl.textContent = '🧹 저장된 건물·지형 캐시를 비웠습니다.';
             } else if ('caches' in window) {
-                await caches.delete('vworld-tiles-v1').catch(() => {});
+                await Promise.all([
+                    caches.delete('vworld-buildings-v1').catch(() => {}),
+                    caches.delete('vworld-tiles-v1').catch(() => {}),
+                ]);
                 refreshCacheInfo();
-                statusEl.textContent = '🧹 저장된 지역 타일 캐시를 비웠습니다.';
+                statusEl.textContent = '🧹 저장된 건물·지형 캐시를 비웠습니다.';
             }
+        }
+
+        function tuneBuildingRetention() {
+            if (!window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
+            const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+            const memMB = isMobile ? 512 : 1536;
+            const visitPrimitives = (col) => {
+                if (!col || typeof col.length !== 'number') return;
+                for (let i = 0; i < col.length; i++) {
+                    const p = typeof col.get === 'function' ? col.get(i) : col[i];
+                    if (!p) continue;
+                    if (typeof p.maximumMemoryUsage === 'number') {
+                        p.maximumMemoryUsage = Math.max(p.maximumMemoryUsage, memMB);
+                    }
+                    if (typeof p.cacheBytes === 'number') {
+                        p.cacheBytes = Math.max(p.cacheBytes, memMB * 1024 * 1024);
+                    }
+                    if (typeof p.maximumCacheOverflowBytes === 'number') {
+                        p.maximumCacheOverflowBytes = Math.max(p.maximumCacheOverflowBytes, (isMobile ? 256 : 512) * 1024 * 1024);
+                    }
+                    if ('cullRequestsWhileMoving' in p) p.cullRequestsWhileMoving = false;
+                    if ('preloadWhenHidden' in p) p.preloadWhenHidden = true;
+                    if (typeof p.length === 'number' && typeof p.get === 'function') {
+                        visitPrimitives(p);
+                    }
+                }
+            };
+            try { visitPrimitives(ws3d.viewer.scene.primitives); } catch (_) {}
+        }
+
+        if (navigator.storage && typeof navigator.storage.persist === 'function') {
+            navigator.storage.persist().catch(() => {});
         }
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js', { scope: './' })
-                    .then(() => {
+                    .then((reg) => {
+                        if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
                         setTimeout(refreshCacheInfo, 1500);
-                        setInterval(refreshCacheInfo, 8000);
+                        setInterval(refreshCacheInfo, 6000);
                     })
                     .catch(() => {
                         const el = document.getElementById('cacheInfo');
@@ -2495,7 +2533,7 @@
                     try { scene.logarithmicDepthBuffer = true; } catch (_) {}
                     if (scene.globe) {
                         const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
-                        scene.globe.tileCacheSize = isMobile ? 1400 : 3000;
+                        scene.globe.tileCacheSize = isMobile ? 1600 : 4000;
                         scene.globe.preloadAncestors = true;
                         scene.globe.preloadSiblings = false;
                         scene.globe.maximumScreenSpaceError = 2.5;
@@ -2504,6 +2542,9 @@
                         ws3d.viewer.camera.frustum.near = 1.5;
                     }
                 } catch (_) {}
+                tuneBuildingRetention();
+                setTimeout(tuneBuildingRetention, 2500);
+                setTimeout(tuneBuildingRetention, 8000);
                 initCarEntity();
                 statusEl.textContent = '준비 완료 · B 키 또는 [🚗 주행 시작] 버튼으로 출발하세요!';
                 requestAnimationFrame(tick);

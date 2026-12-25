@@ -1,19 +1,23 @@
 const MODEL_CACHE = 'race-models-v1';
+const BUILDING_CACHE = 'vworld-buildings-v1';
 const TILE_CACHE = 'vworld-tiles-v1';
-const MAX_TILE_ENTRIES = 6000;
-const PRUNE_TARGET = 5100;
+const MAX_BUILDING_ENTRIES = 30000;
+const PRUNE_BUILDING_TARGET = 27000;
+const MAX_TILE_ENTRIES = 12000;
+const PRUNE_TILE_TARGET = 10000;
 
 let sessionHits = 0;
 let sessionMisses = 0;
-let writeCount = 0;
-let pruning = false;
+let buildingWriteCount = 0;
+let tileWriteCount = 0;
+const pruningMap = { [BUILDING_CACHE]: false, [TILE_CACHE]: false };
 
 self.addEventListener('install', () => {
     self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-    const keep = new Set([MODEL_CACHE, TILE_CACHE]);
+    const keep = new Set([MODEL_CACHE, BUILDING_CACHE, TILE_CACHE]);
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
@@ -21,13 +25,25 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+function isBuildingAsset(url) {
+    const host = url.hostname.toLowerCase();
+    const path = url.pathname.toLowerCase();
+    const search = url.search.toLowerCase();
+    if (!host.endsWith('.vworld.kr') && host !== 'vworld.kr') return false;
+    // V-World 3D building endpoints: XDServer object/node, facility_build, b3dm/xdo/glb/gltf/textures
+    if (path.includes('requestlayerobject') || path.includes('requestlayernode')) return true;
+    if (search.includes('facility_build') || search.includes('build') || search.includes('.xdo') || search.includes('.b3dm')) return true;
+    if (/\.(xdo|b3dm|i3dm|cmpt|pnts|glb|gltf|bin|dds)(\?|$)/i.test(path)) return true;
+    if (host.startsWith('xdworld.') && (path.includes('xdserver') || path.includes('data'))) return true;
+    return false;
+}
+
 function isVWorldCacheable(url) {
-    const host = url.hostname;
+    const host = url.hostname.toLowerCase();
     if (!host.endsWith('.vworld.kr') && host !== 'vworld.kr') return false;
     const path = url.pathname.toLowerCase();
     // Always fetch bootstrap init script & JSONP search fresh
     if (path.includes('webglmapinit') || path.includes('/req/search')) return false;
-    // Cache 3D tiles, DEM terrain, XDO buildings, textures, imagery tiles, and static assets
     if (host.startsWith('xdworld.') || host.startsWith('cdn.')) return true;
     if (host.startsWith('api.')) {
         return path.startsWith('/req/wmts') || path.startsWith('/req/wms') || path.startsWith('/req/image') || path.startsWith('/req/data');
@@ -43,13 +59,20 @@ function isSameOriginModel(url) {
     return url.origin === self.location.origin && url.pathname.toLowerCase().endsWith('.glb');
 }
 
-async function pruneTileCache(targetCount = PRUNE_TARGET) {
-    if (pruning) return;
-    pruning = true;
+function makeCacheKey(url) {
+    const clean = new URL(url.href);
+    // Strip pure cache-busting params if any, preserving all V-World spatial/object params
+    ['_t', 'timestamp', 'rand', 'cachebuster'].forEach((p) => clean.searchParams.delete(p));
+    return clean.href;
+}
+
+async function pruneCache(cacheName, maxEntries, targetCount) {
+    if (pruningMap[cacheName]) return;
+    pruningMap[cacheName] = true;
     try {
-        const cache = await caches.open(TILE_CACHE);
+        const cache = await caches.open(cacheName);
         const keys = await cache.keys();
-        if (keys.length > targetCount) {
+        if (keys.length > maxEntries) {
             const removeCount = keys.length - targetCount;
             for (let i = 0; i < removeCount; i++) {
                 await cache.delete(keys[i]);
@@ -57,13 +80,14 @@ async function pruneTileCache(targetCount = PRUNE_TARGET) {
         }
     } catch (_) {
     } finally {
-        pruning = false;
+        pruningMap[cacheName] = false;
     }
 }
 
-async function cacheFirst(request, cacheName, trackStats) {
+async function cacheFirst(request, url, cacheName, trackStats) {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(request);
+    const cacheKey = makeCacheKey(url);
+    const cached = await cache.match(cacheKey, { ignoreVary: true });
     if (cached) {
         if (trackStats) sessionHits++;
         return cached;
@@ -72,17 +96,26 @@ async function cacheFirst(request, cacheName, trackStats) {
     const response = await fetch(request);
     if (response && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
         const copy = response.clone();
-        cache.put(request, copy).then(() => {
-            if (cacheName === TILE_CACHE) {
-                writeCount++;
-                if (writeCount >= 80) {
-                    writeCount = 0;
-                    pruneTileCache(MAX_TILE_ENTRIES);
+        cache.put(cacheKey, copy).then(() => {
+            if (cacheName === BUILDING_CACHE) {
+                buildingWriteCount++;
+                if (buildingWriteCount >= 200) {
+                    buildingWriteCount = 0;
+                    pruneCache(BUILDING_CACHE, MAX_BUILDING_ENTRIES, PRUNE_BUILDING_TARGET);
+                }
+            } else if (cacheName === TILE_CACHE) {
+                tileWriteCount++;
+                if (tileWriteCount >= 120) {
+                    tileWriteCount = 0;
+                    pruneCache(TILE_CACHE, MAX_TILE_ENTRIES, PRUNE_TILE_TARGET);
                 }
             }
         }).catch(() => {
+            // Quota pressure: prune terrain/imagery tiles first so buildings stay intact
             if (cacheName === TILE_CACHE) {
-                pruneTileCache(Math.floor(PRUNE_TARGET * 0.7));
+                pruneCache(TILE_CACHE, 0, Math.floor(PRUNE_TILE_TARGET * 0.6));
+            } else if (cacheName === BUILDING_CACHE) {
+                pruneCache(TILE_CACHE, 0, Math.floor(PRUNE_TILE_TARGET * 0.5));
             }
         });
     }
@@ -101,12 +134,17 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (isSameOriginModel(url)) {
-        event.respondWith(cacheFirst(req, MODEL_CACHE, false));
+        event.respondWith(cacheFirst(req, url, MODEL_CACHE, false));
+        return;
+    }
+
+    if (isBuildingAsset(url)) {
+        event.respondWith(cacheFirst(req, url, BUILDING_CACHE, true));
         return;
     }
 
     if (isVWorldCacheable(url)) {
-        event.respondWith(cacheFirst(req, TILE_CACHE, true));
+        event.respondWith(cacheFirst(req, url, TILE_CACHE, true));
     }
 });
 
@@ -116,21 +154,25 @@ self.addEventListener('message', (event) => {
     const replyPort = event.ports && event.ports[0];
 
     if (data.type === 'GET_CACHE_STATS') {
-        caches.open(TILE_CACHE)
-            .then((cache) => cache.keys())
-            .then((keys) => {
+        Promise.all([
+            caches.open(BUILDING_CACHE).then((c) => c.keys()),
+            caches.open(TILE_CACHE).then((c) => c.keys()),
+        ])
+            .then(([bKeys, tKeys]) => {
                 const payload = {
-                    entries: keys.length,
+                    buildings: bKeys.length,
+                    tiles: tKeys.length,
+                    entries: bKeys.length + tKeys.length,
                     hits: sessionHits,
                     misses: sessionMisses,
                 };
                 if (replyPort) replyPort.postMessage(payload);
             })
             .catch(() => {
-                if (replyPort) replyPort.postMessage({ entries: 0, hits: sessionHits, misses: sessionMisses });
+                if (replyPort) replyPort.postMessage({ buildings: 0, tiles: 0, entries: 0, hits: sessionHits, misses: sessionMisses });
             });
     } else if (data.type === 'CLEAR_TILE_CACHE') {
-        caches.delete(TILE_CACHE)
+        Promise.all([caches.delete(BUILDING_CACHE), caches.delete(TILE_CACHE)])
             .then(() => {
                 sessionHits = 0;
                 sessionMisses = 0;
