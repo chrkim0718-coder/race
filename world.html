@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>월드 3D 드라이브 · Global Free 3D</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌍</text></svg>">
+    <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/Widgets/widgets.css" />
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/Cesium.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body, #vmap {
+            width: 100%; height: 100%; overflow: hidden; background: #0f172a;
+            font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+        }
+        .cesium-viewer-bottom { opacity: 0.55; transform: scale(0.85); transform-origin: left bottom; }
+
+        #envTint {
+            position: fixed; inset: 0; pointer-events: none; z-index: 500;
+            transition: background 0.6s ease, opacity 0.6s ease;
+        }
+        #weatherCanvas {
+            position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 501;
+        }
+
+        #hud {
+            position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+            max-width: calc(100vw - 24px); z-index: 9999;
+        }
+        .panel {
+            background: rgba(15, 23, 42, .84); backdrop-filter: blur(12px);
+            color: #f1f5f9; border: 1px solid rgba(255, 255, 255, .15);
+            border-radius: 14px; padding: 10px 14px; min-width: 340px; position: relative;
+        }
+        .title { font-size: 14px; font-weight: 700; white-space: nowrap; }
+        .sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; text-align: center; }
+        .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+        button {
+            border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .1);
+            color: #f8fafc; font-size: 12px; font-weight: 600; padding: 5px 10px;
+            border-radius: 8px; cursor: pointer; white-space: nowrap;
+        }
+        button:hover { background: rgba(59, 130, 246, .75); }
+
+        #status {
+            position: fixed; top: 12px; left: 14px; z-index: 9999;
+            background: rgba(15, 23, 42, .82); color: #e2e8f0; border-radius: 10px;
+            padding: 7px 11px; font-size: 12px; max-width: calc(100vw - 200px);
+            border: 1px solid rgba(255, 255, 255, .12);
+        }
+        #camToast {
+            position: fixed; top: 54px; left: 50%; transform: translateX(-50%) translateY(-8px);
+            z-index: 10005; background: rgba(15, 23, 42, .90); backdrop-filter: blur(10px);
+            border: 1px solid rgba(147, 197, 253, .45); color: #f8fafc;
+            font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .45); pointer-events: none;
+            opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        #camToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        .search-wrap { position: relative; margin-top: 8px; }
+        .search-row { display: flex; gap: 6px; }
+        #searchInput, .route-input {
+            flex: 1; min-width: 0; background: rgba(15, 23, 42, .72);
+            border: 1px solid rgba(255, 255, 255, .22); border-radius: 8px;
+            padding: 6px 10px; color: #f8fafc; font-size: 12px; outline: none;
+        }
+        #searchInput::placeholder, .route-input::placeholder { color: #94a3b8; }
+        #searchInput:focus, .route-input:focus { border-color: #38bdf8; }
+        .route-input.picked { border-color: rgba(52, 211, 153, .7); }
+
+        #searchResults, #presetMenu {
+            display: none; position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 8px;
+            background: rgba(15, 23, 42, .95); backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, .18); border-radius: 12px; padding: 8px;
+            z-index: 10000; box-shadow: 0 12px 30px rgba(0, 0, 0, .48);
+        }
+        #presetMenu { max-height: min(58vh, 400px); overflow-y: auto; overscroll-behavior: contain; }
+        #searchResults { max-height: 220px; overflow-y: auto; padding: 4px; }
+        .preset-group { font-size: 11px; font-weight: 700; color: #93c5fd; margin: 4px 2px 6px; }
+        .preset-group:not(:first-child) { margin-top: 10px; }
+        .preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        .preset-btn {
+            background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16);
+            border-radius: 8px; padding: 7px 6px; font-size: 11.5px; font-weight: 600;
+            color: #f8fafc; cursor: pointer; text-align: center;
+        }
+        .preset-btn:hover { background: rgba(59, 130, 246, .75); border-color: #93c5fd; }
+
+        #tourMenu, #envMenu, #routeMenu {
+            position: absolute; left: 0; right: 0; bottom: calc(100% + 8px);
+            background: rgba(15, 23, 42, .96); backdrop-filter: blur(14px);
+            border-radius: 12px; padding: 10px; display: none;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .60); max-height: min(65vh, 450px);
+            overflow-y: auto; overscroll-behavior: contain;
+        }
+        #tourMenu { border: 1px solid rgba(110, 231, 183, .35); z-index: 10002; }
+        #envMenu { border: 1px solid rgba(147, 197, 253, .32); z-index: 10003; }
+        #routeMenu { border: 1px solid rgba(56, 189, 248, .38); z-index: 10004; }
+
+        .tour-menu-title, .route-head {
+            font-size: 11.5px; font-weight: 700; color: #6ee7b7; padding: 2px 2px 7px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .route-head { color: #7dd3fc; }
+        .tour-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+        .tour-card {
+            text-align: left; padding: 7px 9px; border-radius: 8px;
+            background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14);
+            color: #f8fafc; cursor: pointer; display: flex; flex-direction: column; gap: 2px; white-space: normal;
+        }
+        .tour-card:hover { background: rgba(16, 185, 129, .28); border-color: rgba(110, 231, 183, .6); }
+        .tour-card.active { background: rgba(16, 185, 129, .35); border-color: #6ee7b7; }
+        .tour-card-name { font-size: 11.5px; font-weight: 700; line-height: 1.25; }
+        .tour-card-sub { font-size: 10px; color: #cbd5e1; font-weight: 500; line-height: 1.25; }
+
+        .search-item { padding: 7px 10px; border-radius: 7px; cursor: pointer; text-align: left; }
+        .search-item:hover { background: rgba(59, 130, 246, .35); }
+        .search-item-title { font-size: 12.5px; font-weight: 600; color: #f8fafc; }
+        .search-item-addr { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+        .search-msg { padding: 8px 10px; font-size: 12px; color: #cbd5e1; text-align: center; }
+
+        .env-sec-title {
+            font-size: 11px; font-weight: 700; color: #93c5fd;
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+        }
+        .env-sec-title:not(:first-child) { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .10); }
+        .env-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+        .env-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+        .env-chip {
+            padding: 6px 5px; font-size: 11px; font-weight: 600; border-radius: 8px;
+            background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14);
+            color: #e2e8f0; text-align: center; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .env-chip:hover { background: rgba(59, 130, 246, .35); border-color: rgba(147, 197, 253, .6); }
+        .env-chip.active { background: rgba(59, 130, 246, .55); border-color: #93c5fd; color: #ffffff; }
+
+        .bgm-bar {
+            display: flex; align-items: center; gap: 6px;
+            background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 9px; padding: 6px 8px;
+        }
+        .bgm-info { flex: 1; min-width: 0; }
+        .bgm-track-name { font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bgm-track-sub { font-size: 10px; color: #94a3b8; margin-top: 1px; }
+        .bgm-ctrl-btn { padding: 4px 7px; font-size: 11px; border-radius: 7px; min-width: 28px; }
+        .bgm-vol-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-size: 11px; color: #cbd5e1; }
+        .bgm-vol-row input[type="range"] { flex: 1; }
+
+        .route-field { position: relative; margin-bottom: 6px; }
+        .route-field-label { font-size: 10.5px; font-weight: 700; color: #94a3b8; margin-bottom: 3px; display: flex; justify-content: space-between; }
+        .route-field-row { display: flex; gap: 5px; align-items: center; }
+        .route-results {
+            display: none; margin-top: 4px; max-height: 150px; overflow-y: auto;
+            background: rgba(2, 6, 23, .92); border: 1px solid rgba(148, 163, 184, .28); border-radius: 8px; padding: 3px;
+        }
+        .route-swap-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 0 6px; }
+        .route-actions { display: flex; gap: 6px; margin-top: 8px; }
+        .route-go-btn {
+            flex: 1; padding: 7px 10px; font-size: 12px; font-weight: 700;
+            background: rgba(14, 165, 233, .45); border-color: rgba(125, 211, 252, .65);
+        }
+        .route-go-btn:hover { background: rgba(14, 165, 233, .75); }
+        .route-feedback {
+            display: none; margin-top: 7px; padding: 7px 9px; border-radius: 8px;
+            font-size: 11px; line-height: 1.45; background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .14); color: #e2e8f0;
+        }
+        .route-feedback.err { background: rgba(239, 68, 68, .15); border-color: rgba(252, 165, 165, .42); color: #fecaca; }
+        .route-feedback.ok { background: rgba(16, 185, 129, .15); border-color: rgba(110, 231, 183, .42); color: #d1fae5; }
+
+        .credit-line { margin-top: 7px; font-size: 10px; color: #94a3b8; text-align: center; }
+
+        #minimapWrap {
+            position: fixed; top: 12px; right: 14px; z-index: 9999;
+            background: rgba(15, 23, 42, .84); backdrop-filter: blur(10px);
+            border: 1.5px solid rgba(255, 255, 255, .22); border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, .42); overflow: hidden; user-select: none;
+        }
+        #minimapCanvas { display: block; width: 156px; height: 156px; }
+        .minimap-bar { position: absolute; top: 5px; right: 5px; display: flex; gap: 3px; }
+        .minimap-btn {
+            width: 22px; height: 22px; padding: 0; font-size: 12px; line-height: 1; border-radius: 6px;
+            background: rgba(15, 23, 42, .78); border: 1px solid rgba(255, 255, 255, .26); color: #f8fafc;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .minimap-north {
+            position: absolute; top: 5px; left: 6px; font-size: 10px; font-weight: 800; color: #f8fafc;
+            background: rgba(220, 38, 38, .85); border-radius: 4px; padding: 1px 4px; pointer-events: none;
+        }
+        #minimapWrap.collapsed { border-radius: 10px; }
+        #minimapWrap.collapsed #minimapCanvas, #minimapWrap.collapsed .minimap-north, #minimapWrap.collapsed .minimap-zoom { display: none; }
+        #minimapWrap.collapsed .minimap-bar { position: static; padding: 3px; }
+
+        #touchControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 9998; }
+        #joyBase {
+            position: fixed; left: 20px; bottom: 98px; width: 112px; height: 112px; border-radius: 50%;
+            background: rgba(15, 23, 42, .45); border: 2px solid rgba(255, 255, 255, .28);
+            backdrop-filter: blur(8px); pointer-events: auto; touch-action: none;
+            display: flex; align-items: center; justify-content: center; user-select: none;
+        }
+        #joyKnob {
+            width: 48px; height: 48px; border-radius: 50%; background: rgba(248, 250, 252, .85);
+            border: 2px solid rgba(59, 130, 246, .9); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none;
+        }
+        #pedalGroup { position: fixed; right: 20px; bottom: 98px; display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
+        .pedal-btn {
+            touch-action: none; user-select: none; border-radius: 14px; font-weight: 700; font-size: 13px; color: #f8fafc;
+            border: 2px solid rgba(255, 255, 255, .28); backdrop-filter: blur(8px);
+            display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center;
+        }
+        .pedal-brake { width: 62px; height: 76px; background: rgba(220, 38, 38, .62); border-color: rgba(252, 165, 165, .6); }
+        .pedal-gas { width: 72px; height: 110px; background: rgba(22, 163, 74, .65); border-color: rgba(134, 239, 172, .6); }
+        .key-cap {
+            font-size: 10.5px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 5px;
+            background: rgba(15, 23, 42, .65); border: 1px solid rgba(255, 255, 255, .38); color: #e2e8f0;
+        }
+        @media (max-width: 560px) {
+            .tour-grid { grid-template-columns: 1fr; }
+            .env-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            #minimapCanvas { width: 118px; height: 118px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="vmap"></div>
+    <div id="envTint"></div>
+    <canvas id="weatherCanvas"></canvas>
+
+    <div id="hud">
+        <div class="panel">
+            <div id="tourMenu"></div>
+            <div id="envMenu"></div>
+            <div id="routeMenu">
+                <div class="route-head">
+                    <span>🧭 해외 경로 만들기 · 3D 내비 미리보기</span>
+                    <button type="button" onclick="toggleCustomRouteMenu()" style="padding:2px 7px;font-size:10.5px;">닫기 ✕</button>
+                </div>
+                <div class="route-field">
+                    <div class="route-field-label">
+                        <span>출발지</span>
+                        <span id="routeFromMeta" style="color:#6ee7b7;font-weight:500;"></span>
+                    </div>
+                    <div class="route-field-row">
+                        <input id="routeFromInput" class="route-input" type="text" placeholder="출발지 (예: 도쿄타워, Eiffel Tower)" autocomplete="off" />
+                        <button type="button" onclick="searchRouteField('from')" style="padding:5px 8px;font-size:11px;">검색</button>
+                        <button type="button" onclick="fillRouteFromCurrent()" style="padding:5px 8px;font-size:11px;background:rgba(16,185,129,.26);border-color:rgba(110,231,183,.45);">📍 현재위치</button>
+                    </div>
+                    <div id="routeFromResults" class="route-results"></div>
+                </div>
+                <div class="route-swap-row">
+                    <span style="font-size:10px;color:#94a3b8;">Photon + Nominatim 전 세계 무료 검색</span>
+                    <button type="button" onclick="swapRouteEndpoints()" style="padding:3px 9px;font-size:11px;">⇄ 출발↔도착</button>
+                </div>
+                <div class="route-field">
+                    <div class="route-field-label">
+                        <span>목적지</span>
+                        <span id="routeToMeta" style="color:#7dd3fc;font-weight:500;"></span>
+                    </div>
+                    <div class="route-field-row">
+                        <input id="routeToInput" class="route-input" type="text" placeholder="목적지 (예: 시부야역, Golden Gate)" autocomplete="off" />
+                        <button type="button" onclick="searchRouteField('to')" style="padding:5px 8px;font-size:11px;">검색</button>
+                    </div>
+                    <div id="routeToResults" class="route-results"></div>
+                </div>
+                <div id="routeFeedback" class="route-feedback"></div>
+                <div class="route-actions">
+                    <button id="btnRouteGo" type="button" class="route-go-btn" onclick="startCustomRouteFromUi()">🚘 경로 만들고 구경하기</button>
+                    <button id="btnRouteCopyLink" type="button" onclick="copyCustomRouteLink()" style="display:none;padding:7px 9px;font-size:11px;background:rgba(99,102,241,.35);border-color:rgba(165,180,252,.55);">🔗 링크 복사</button>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div class="title" id="panelTitle">🌍 월드 3D 드라이브</div>
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                    <button onclick="location.href='./index.html'" style="padding:3px 8px;font-size:11px;background:rgba(244,63,94,.28);border-color:rgba(253,164,175,.5);" title="한국 V-World 3D 드라이브로 이동">🇰🇷 한국 3D</button>
+                    <button id="btnTour" onclick="onTourBtnClick()" style="padding:3px 8px;font-size:11px;background:rgba(16,185,129,.28);border-color:rgba(110,231,183,.5);">🚘 구경하기 ▾</button>
+                    <button id="btnCustomRoute" onclick="toggleCustomRouteMenu()" style="padding:3px 8px;font-size:11px;background:rgba(14,165,233,.28);border-color:rgba(125,211,252,.5);">🧭 경로 ▾</button>
+                    <button id="btnTourSwitch" onclick="toggleTourMenu()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(16,185,129,.22);border-color:rgba(110,231,183,.45);">코스 ▾</button>
+                    <button id="btnTourSpeed" onclick="cycleTourSpeed()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(245,158,11,.28);border-color:rgba(253,230,138,.5);">⏩ 1x</button>
+                    <button id="btnTourLoop" onclick="toggleBugakLoop()" style="display:none;padding:3px 7px;font-size:11px;">🔁 왕복 ON</button>
+                    <button id="btnTourShare" onclick="copyCustomRouteLink()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(99,102,241,.32);border-color:rgba(165,180,252,.55);">🔗 링크</button>
+                    <button id="btnEnv" onclick="toggleEnvMenu()" style="padding:3px 8px;font-size:11px;background:rgba(99,102,241,.28);border-color:rgba(165,180,252,.5);">☀️ 환경 ▾</button>
+                    <button id="btnHudMinimap" onclick="toggleMinimapVisibility()" style="padding:3px 8px;font-size:11px;background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);">🗺️ 미니맵</button>
+                    <button id="btnSound" onclick="toggleSound()" style="padding:3px 8px;font-size:11px;">🔊 소리</button>
+                    <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
+                </div>
+            </div>
+
+            <div id="panelBody">
+                <div class="sub" id="hint">전 세계 명소 48곳 + 도쿄 PLATEAU 실사 3D + 스위스 swisstopo 3D · B: 주행 전환</div>
+                <div class="search-wrap">
+                    <div id="searchResults"></div>
+                    <div id="presetMenu"></div>
+                    <div class="search-row">
+                        <input id="searchInput" type="text" placeholder="전 세계 장소 검색 (예: 도쿄타워, 에펠탑, Time Square, 인터라켄)" autocomplete="off" />
+                        <button onclick="doSearch()">검색</button>
+                        <button id="btnPresets" onclick="togglePresets()" style="background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);">세계 명소 48 ▾</button>
+                    </div>
+                </div>
+                <div class="btns">
+                    <button id="btnModeCar" onclick="setMode('car')">🚗 차량</button>
+                    <button id="btnModeWalk" onclick="setMode('walk')">🚶 걷기</button>
+                    <button id="btnModePlane" onclick="setMode('plane')">✈️ 드론</button>
+                    <button id="btnType" onclick="cycleCarType()" style="display:none;">차종: 세단 (C)</button>
+                    <button id="btnCam" onclick="cycleCam()" style="display:none;">시점: 3인칭 (V)</button>
+                    <button id="btnReset" onclick="resetCar()" style="display:none;">출발지 복귀</button>
+                </div>
+                <div id="sliders" style="display:none;margin:8px auto 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.14);grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;font-size:11.5px;color:#e2e8f0;max-width:340px;">
+                    <label for="rngDist">줌 / 거리</label>
+                    <input id="rngDist" type="range" min="2.5" max="120" step="0.5" value="16" oninput="updateCamSliders()" />
+                    <span id="valDist" style="min-width:42px;text-align:right;">16m</span>
+
+                    <label for="rngPitch">카메라 각도</label>
+                    <input id="rngPitch" type="range" min="-85" max="20" step="1" value="-22" oninput="updateCamSliders()" />
+                    <span id="valPitch" style="min-width:42px;text-align:right;">-22°</span>
+
+                    <label for="rngScale" class="car-only-slider">차량 배율</label>
+                    <input id="rngScale" class="car-only-slider" type="range" min="0.8" max="3.0" step="0.1" value="1.2" oninput="updateCamSliders()" />
+                    <span id="valScale" class="car-only-slider" style="min-width:42px;text-align:right;">1.2×</span>
+                </div>
+                <div class="credit-line">
+                    <span id="layerInfo">3D 레이어: ESRI 위성 + 도쿄 PLATEAU LOD2 + 스위스 swisstopo + OSM 3D</span> · Search: Photon / Nominatim · Route: OSRM
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="touchControls">
+        <div id="joyBase"><div id="joyKnob"></div></div>
+        <div id="pedalGroup">
+            <button id="btnBrake" class="pedal-btn pedal-brake" type="button"><span>브레이크</span><span class="key-cap">S / ↓</span></button>
+            <button id="btnGas" class="pedal-btn pedal-gas" type="button"><span>가속</span><span class="key-cap">W / ↑</span></button>
+        </div>
+    </div>
+
+    <div id="status">🌍 글로벌 3D 지도 로딩 중...</div>
+    <div id="camToast"></div>
+
+    <div id="minimapWrap">
+        <canvas id="minimapCanvas" width="312" height="312"></canvas>
+        <div class="minimap-north">N</div>
+        <div class="minimap-bar">
+            <button class="minimap-btn minimap-zoom" type="button" onclick="minimapZoom(1)" title="확대">+</button>
+            <button class="minimap-btn minimap-zoom" type="button" onclick="minimapZoom(-1)" title="축소">−</button>
+            <button class="minimap-btn" id="btnMinimapToggle" type="button" onclick="toggleMinimap()" title="접기/열기">▾</button>
+            <button class="minimap-btn" type="button" onclick="toggleMinimapVisibility()" title="숨기기 (N)">✕</button>
+        </div>
+    </div>
+
+    <script>
+        // Default start: Tokyo Tower (PLATEAU LOD2 textured 3D buildings!)
+        const CENTER = { lon: 139.7454, lat: 35.6586 };
+        let currentPlace = { name: '도쿄타워 (PLATEAU 3D)', lon: CENTER.lon, lat: CENTER.lat };
+
+        const statusEl = document.getElementById('status');
+        const layerInfoEl = document.getElementById('layerInfo');
+        const hintEl = document.getElementById('hint');
+        const panelTitle = document.getElementById('panelTitle');
+        const panelBody = document.getElementById('panelBody');
+        const btnTogglePanel = document.getElementById('btnTogglePanel');
+        const searchInput = document.getElementById('searchInput');
+        const searchResults = document.getElementById('searchResults');
+        const presetMenu = document.getElementById('presetMenu');
+        const btnPresets = document.getElementById('btnPresets');
+        const btnModeCar = document.getElementById('btnModeCar');
+        const btnModeWalk = document.getElementById('btnModeWalk');
+        const btnModePlane = document.getElementById('btnModePlane');
+        const btnType = document.getElementById('btnType');
+        const btnCam = document.getElementById('btnCam');
+        const btnReset = document.getElementById('btnReset');
+        const slidersEl = document.getElementById('sliders');
+        const rngDist = document.getElementById('rngDist');
+        const rngPitch = document.getElementById('rngPitch');
+        const rngScale = document.getElementById('rngScale');
+        const valDist = document.getElementById('valDist');
+        const valPitch = document.getElementById('valPitch');
+        const valScale = document.getElementById('valScale');
+        const touchControlsEl = document.getElementById('touchControls');
+        const btnGasEl = document.getElementById('btnGas');
+        const btnBrakeEl = document.getElementById('btnBrake');
+
+        // 48 Global Landmarks grouped by region
+        const WORLD_LANDMARKS = {
+            // 🇯🇵 일본 (PLATEAU 실사 3D 지원 지역 포함) (8)
+            tokyo_tower:     { region: '🇯🇵 일본 (실사 3D)', name: '도쿄타워', lon: 139.7454, lat: 35.6586, headingDeg: 0 },
+            shibuya:         { region: '🇯🇵 일본 (실사 3D)', name: '시부야 스크램블', lon: 139.7005, lat: 35.6595, headingDeg: 45 },
+            shinjuku:        { region: '🇯🇵 일본 (실사 3D)', name: '신주쿠 도청·역', lon: 139.6917, lat: 35.6896, headingDeg: 90 },
+            odaiba:          { region: '🇯🇵 일본 (실사 3D)', name: '도쿄 오다이바', lon: 139.7753, lat: 35.6272, headingDeg: 330 },
+            tokyo_station:   { region: '🇯🇵 일본 (실사 3D)', name: '도쿄역·마루노우치', lon: 139.7671, lat: 35.6812, headingDeg: 180 },
+            osaka_doton:     { region: '🇯🇵 일본 (실사 3D)', name: '오사카 도톤보리', lon: 135.5013, lat: 34.6687, headingDeg: 90 },
+            kyoto_kiyomizu:  { region: '🇯🇵 일본 (실사 3D)', name: '교토 기요미즈데라', lon: 135.7850, lat: 34.9949, headingDeg: 270 },
+            sapporo:         { region: '🇯🇵 일본 (실사 3D)', name: '삿포로 오도리공원', lon: 141.3545, lat: 43.0600, headingDeg: 90 },
+            // 🇨🇭 스위스 (swisstopo 초정밀 3D 지형·건물) (6)
+            interlaken:      { region: '🇨🇭 스위스 (정밀 3D)', name: '인터라켄', lon: 7.8632, lat: 46.6863, headingDeg: 180 },
+            lauterbrunnen:   { region: '🇨🇭 스위스 (정밀 3D)', name: '라우터브루넨', lon: 7.9091, lat: 46.5935, headingDeg: 170 },
+            zurich:          { region: '🇨🇭 스위스 (정밀 3D)', name: '취리히 호반', lon: 8.5417, lat: 47.3667, headingDeg: 0 },
+            zermatt:         { region: '🇨🇭 스위스 (정밀 3D)', name: '체르마트·마터호른', lon: 7.7491, lat: 46.0207, headingDeg: 225 },
+            lucerne:         { region: '🇨🇭 스위스 (정밀 3D)', name: '루체른 카펠교', lon: 8.3075, lat: 47.0516, headingDeg: 90 },
+            furka_pass:      { region: '🇨🇭 스위스 (정밀 3D)', name: '알프스 푸르카 패스', lon: 8.4150, lat: 46.5726, headingDeg: 260 },
+            // 🇪🇺 유럽 (10)
+            paris_eiffel:    { region: '🇪🇺 유럽', name: '파리 에펠탑', lon: 2.2945, lat: 48.8584, headingDeg: 315 },
+            paris_champs:    { region: '🇪🇺 유럽', name: '파리 샹젤리제·개선문', lon: 2.2950, lat: 48.8738, headingDeg: 115 },
+            london_tower:    { region: '🇪🇺 유럽', name: '런던 타워브릿지', lon: -0.0754, lat: 51.5055, headingDeg: 20 },
+            london_bigben:   { region: '🇪🇺 유럽', name: '런던 빅벤·웨스트민스터', lon: -0.1246, lat: 51.5007, headingDeg: 90 },
+            rome_colosseum:  { region: '🇪🇺 유럽', name: '로마 콜로세움', lon: 12.4922, lat: 41.8902, headingDeg: 300 },
+            venice_sanmarco: { region: '🇪🇺 유럽', name: '베네치아 산마르코', lon: 12.3388, lat: 45.4342, headingDeg: 90 },
+            barcelona_sg:    { region: '🇪🇺 유럽', name: '바르셀로나 사그라다', lon: 2.1744, lat: 41.4036, headingDeg: 45 },
+            amsterdam:       { region: '🇪🇺 유럽', name: '암스테르담 운하', lon: 4.9003, lat: 52.3791, headingDeg: 180 },
+            prague:          { region: '🇪🇺 유럽', name: '프라하 카를교', lon: 14.4114, lat: 50.0865, headingDeg: 90 },
+            reykjavik:       { region: '🇪🇺 유럽', name: '아이슬란드 레이캬비크', lon: -21.9266, lat: 64.1417, headingDeg: 300 },
+            // 🇺🇸 북미 (10)
+            nyc_times:       { region: '🇺🇸 북미', name: '뉴욕 타임스퀘어', lon: -73.9855, lat: 40.7580, headingDeg: 20 },
+            nyc_liberty:     { region: '🇺🇸 북미', name: '뉴욕 브루클린 브릿지', lon: -73.9969, lat: 40.7061, headingDeg: 310 },
+            sf_goldengate:   { region: '🇺🇸 북미', name: '샌프란시스코 금문교', lon: -122.4783, lat: 37.8199, headingDeg: 350 },
+            la_hollywood:    { region: '🇺🇸 북미', name: 'LA 할리우드', lon: -118.3267, lat: 34.1016, headingDeg: 270 },
+            las_vegas:       { region: '🇺🇸 북미', name: '라스베이거스 스트립', lon: -115.1728, lat: 36.1147, headingDeg: 0 },
+            grand_canyon:    { region: '🇺🇸 북미', name: '그랜드캐니언', lon: -112.1129, lat: 36.0544, headingDeg: 0 },
+            hawaii_waikiki:  { region: '🇺🇸 북미', name: '하와이 와이키키', lon: -157.8267, lat: 21.2766, headingDeg: 130 },
+            miami_beach:     { region: '🇺🇸 북미', name: '마이애미 비치', lon: -80.1300, lat: 25.7826, headingDeg: 0 },
+            seattle:         { region: '🇺🇸 북미', name: '시애틀 스페이스니들', lon: -122.3493, lat: 47.6205, headingDeg: 180 },
+            vancouver:       { region: '🇺🇸 북미', name: '밴쿠버 스탠리파크', lon: -123.1443, lat: 49.3017, headingDeg: 315 },
+            // 🌏 아시아·중동 (8)
+            singapore_mbs:   { region: '🌏 아시아·중동', name: '싱가포르 마리나베이', lon: 103.8607, lat: 1.2834, headingDeg: 270 },
+            hongkong_peak:   { region: '🌏 아시아·중동', name: '홍콩 센트럴·하버', lon: 114.1588, lat: 22.2855, headingDeg: 60 },
+            taipei_101:      { region: '🌏 아시아·중동', name: '타이베이 101', lon: 121.5645, lat: 25.0339, headingDeg: 0 },
+            bangkok:         { region: '🌏 아시아·중동', name: '방콕 왕궁·차오프라야', lon: 100.4913, lat: 13.7500, headingDeg: 180 },
+            danang:          { region: '🌏 아시아·중동', name: '베트남 다낭 미케비치', lon: 108.2471, lat: 16.0592, headingDeg: 0 },
+            dubai_burj:      { region: '🌏 아시아·중동', name: '두바이 부르즈칼리파', lon: 55.2744, lat: 25.1972, headingDeg: 45 },
+            bali:            { region: '🌏 아시아·중동', name: '발리 울루와투', lon: 115.0849, lat: -8.8291, headingDeg: 270 },
+            chiangmai:       { region: '🌏 아시아·중동', name: '태국 치앙마이', lon: 98.9853, lat: 18.7883, headingDeg: 90 },
+            // 🇦🇺 오세아니아·남미·아프리카 (6)
+            sydney_opera:    { region: '🇦🇺 오세아니아·기타', name: '시드니 오페라하우스', lon: 151.2153, lat: -33.8568, headingDeg: 340 },
+            melbourne:       { region: '🇦🇺 오세아니아·기타', name: '멜버른 야라강', lon: 144.9671, lat: -37.8183, headingDeg: 90 },
+            queenstown:      { region: '🇦🇺 오세아니아·기타', name: '뉴질랜드 퀸스타운', lon: 168.6626, lat: -45.0312, headingDeg: 200 },
+            rio_christ:      { region: '🇦🇺 오세아니아·기타', name: '리우 코파카바나', lon: -43.1822, lat: -22.9711, headingDeg: 60 },
+            cairo_giza:      { region: '🇦🇺 오세아니아·기타', name: '이집트 기자 피라미드', lon: 31.1342, lat: 29.9792, headingDeg: 220 },
+            capetown:        { region: '🇦🇺 오세아니아·기타', name: '케이프타운 해안', lon: 18.4241, lat: -33.9249, headingDeg: 200 },
+        };
+
+        (function renderPresetMenu() {
+            const groups = {};
+            Object.entries(WORLD_LANDMARKS).forEach(([key, item]) => {
+                if (!groups[item.region]) groups[item.region] = [];
+                groups[item.region].push({ key, name: item.name });
+            });
+            presetMenu.innerHTML = '';
+            Object.entries(groups).forEach(([region, list]) => {
+                const title = document.createElement('div');
+                title.className = 'preset-group';
+                title.textContent = `${region} (${list.length})`;
+                presetMenu.appendChild(title);
+                const grid = document.createElement('div');
+                grid.className = 'preset-grid';
+                list.forEach(({ key, name }) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'preset-btn';
+                    btn.type = 'button';
+                    btn.textContent = name;
+                    btn.onclick = () => goLandmark(key);
+                    grid.appendChild(btn);
+                });
+                presetMenu.appendChild(grid);
+            });
+        })();
+
+        // =========================================================================
+        // Free Global 3D Layers Manager (PLATEAU Tokyo LOD2 + swisstopo + OSM 3D)
+        // =========================================================================
+        const PLATEAU_TOKYO_URLS = [
+            { name: '도쿄 미나토구', url: 'https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json' },
+            { name: '도쿄 시부야구', url: 'https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json' },
+            { name: '도쿄 신주쿠구', url: 'https://assets.cms.plateau.reearth.io/assets/bd/b65e04-6bec-44ac-9320-da09ce196d06/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json' },
+            { name: '도쿄 치요다구', url: 'https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json' },
+        ];
+        const SWISSTOPO_TERRAIN_URL = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/';
+        const SWISSTOPO_BLDG_URL = 'https://vectortiles.geo.admin.ch/3d-tiles/ch.swisstopo.swisstlm3d.3d/20201020/tileset.json';
+
+        let viewer = null;
+        const global3D = (() => {
+            let plateauLoaded = false;
+            let swissLoaded = false;
+            let activeTerrainMode = 'ellipsoid';
+            const loadedTilesets = [];
+            let osmDataSource = null;
+            let lastOsmCenter = null;
+            let osmFetching = false;
+            let lastOsmAt = 0;
+
+            function isInTokyoCore(lon, lat) {
+                return lon >= 139.62 && lon <= 139.86 && lat >= 35.58 && lat <= 35.75;
+            }
+            function isInSwitzerland(lon, lat) {
+                return lon >= 5.9 && lon <= 10.6 && lat >= 45.75 && lat <= 47.85;
+            }
+
+            async function loadPlateauTokyo() {
+                if (plateauLoaded || !viewer) return;
+                plateauLoaded = true;
+                if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🇯🇵 도쿄 PLATEAU 실사 LOD2 로딩 중...';
+                for (const item of PLATEAU_TOKYO_URLS) {
+                    try {
+                        const ts = await Cesium.Cesium3DTileset.fromUrl(item.url, {
+                            maximumScreenSpaceError: 4,
+                            skipLevelOfDetail: false,
+                        });
+                        viewer.scene.primitives.add(ts);
+                        loadedTilesets.push(ts);
+                    } catch (e) {
+                        console.warn('PLATEAU load warn:', item.name, e);
+                    }
+                }
+                if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🇯🇵 도쿄 PLATEAU 실사 LOD2 + ESRI 위성';
+            }
+
+            async function ensureSwitzerland(enable) {
+                if (!viewer) return;
+                if (enable) {
+                    if (activeTerrainMode !== 'swiss') {
+                        try {
+                            viewer.terrainProvider = await Cesium.CesiumTerrainProvider.fromUrl(SWISSTOPO_TERRAIN_URL);
+                            activeTerrainMode = 'swiss';
+                        } catch (e) {
+                            console.warn('swisstopo terrain warn:', e);
+                        }
+                    }
+                    if (!swissLoaded) {
+                        swissLoaded = true;
+                        try {
+                            const ts = await Cesium.Cesium3DTileset.fromUrl(SWISSTOPO_BLDG_URL, {
+                                maximumScreenSpaceError: 4,
+                            });
+                            viewer.scene.primitives.add(ts);
+                            loadedTilesets.push(ts);
+                        } catch (e) {
+                            console.warn('swisstopo bldg warn:', e);
+                        }
+                    }
+                    if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🇨🇭 스위스 swisstopo 초정밀 3D 지형·건물 + ESRI 위성';
+                } else if (activeTerrainMode === 'swiss') {
+                    viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider();
+                    activeTerrainMode = 'ellipsoid';
+                }
+            }
+
+            // Lightweight live OSM 3D extruded buildings via Overpass API for non-PLATEAU/non-Swiss cities
+            async function loadOsmBuildingsNear(lon, lat) {
+                if (!viewer || osmFetching) return;
+                const now = Date.now();
+                if (now - lastOsmAt < 4500) return;
+                if (lastOsmCenter) {
+                    const cosLat = Math.cos(lat * Math.PI / 180);
+                    const moved = Math.hypot((lon - lastOsmCenter[0]) * 111320 * cosLat, (lat - lastOsmCenter[1]) * 111320);
+                    if (moved < 240) return;
+                }
+                osmFetching = true;
+                lastOsmAt = now;
+                lastOsmCenter = [lon, lat];
+                if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🌍 ESRI 위성 + OSM 3D 건물 불러오는 중...';
+
+                try {
+                    const radius = 380;
+                    const q = `[out:json][timeout:8];(way["building"](around:${radius},${lat.toFixed(5)},${lon.toFixed(5)}););out body;>;out skel qt;`;
+                    const ctrl = new AbortController();
+                    const t = setTimeout(() => ctrl.abort(), 7500);
+                    const res = await fetch('https://overpass-api.de/api/interpreter', {
+                        method: 'POST',
+                        body: 'data=' + encodeURIComponent(q),
+                        signal: ctrl.signal,
+                    });
+                    clearTimeout(t);
+                    if (!res.ok) throw new Error('overpass ' + res.status);
+                    const data = await res.json();
+                    const nodes = new Map();
+                    const ways = [];
+                    for (const el of (data.elements || [])) {
+                        if (el.type === 'node') nodes.set(el.id, [el.lon, el.lat]);
+                        else if (el.type === 'way' && Array.isArray(el.nodes) && el.nodes.length >= 4) ways.push(el);
+                    }
+                    if (!osmDataSource) {
+                        osmDataSource = new Cesium.CustomDataSource('osm_3d_buildings');
+                        viewer.dataSources.add(osmDataSource);
+                    }
+                    osmDataSource.entities.suspendEvents();
+                    osmDataSource.entities.removeAll();
+
+                    const palette = [
+                        Cesium.Color.fromCssColorString('#cbd5e1'),
+                        Cesium.Color.fromCssColorString('#94a3b8'),
+                        Cesium.Color.fromCssColorString('#dbeafe'),
+                        Cesium.Color.fromCssColorString('#e2e8f0'),
+                        Cesium.Color.fromCssColorString('#bfdbfe'),
+                    ];
+                    let count = 0;
+                    for (const w of ways) {
+                        if (count >= 260) break;
+                        const degs = [];
+                        for (const nid of w.nodes) {
+                            const pt = nodes.get(nid);
+                            if (pt) { degs.push(pt[0], pt[1]); }
+                        }
+                        if (degs.length < 8) continue;
+                        const tags = w.tags || {};
+                        let h = parseFloat(tags.height);
+                        if (!isFinite(h) || h <= 0) {
+                            const lv = parseFloat(tags['building:levels']);
+                            h = (isFinite(lv) && lv > 0) ? lv * 3.4 : (9 + ((w.id % 5) * 4));
+                        }
+                        h = Math.max(4, Math.min(420, h));
+                        const col = palette[w.id % palette.length].withAlpha(0.92);
+                        osmDataSource.entities.add({
+                            polygon: {
+                                hierarchy: Cesium.Cartesian3.fromDegreesArray(degs),
+                                height: 0,
+                                extrudedHeight: h,
+                                material: col,
+                                outline: true,
+                                outlineColor: Cesium.Color.fromCssColorString('#475569').withAlpha(0.45),
+                            },
+                        });
+                        count++;
+                    }
+                    osmDataSource.entities.resumeEvents();
+                    if (layerInfoEl) layerInfoEl.textContent = `3D 레이어: 🌍 ESRI 위성 + OSM 3D 건물 (${count}채)`;
+                } catch (_) {
+                    if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🌍 ESRI 고해상도 위성 지도';
+                } finally {
+                    osmFetching = false;
+                }
+            }
+
+            function syncRegion(lon, lat) {
+                if (!viewer) return;
+                if (isInTokyoCore(lon, lat)) {
+                    ensureSwitzerland(false);
+                    if (osmDataSource) osmDataSource.show = false;
+                    loadPlateauTokyo();
+                } else if (isInSwitzerland(lon, lat)) {
+                    if (osmDataSource) osmDataSource.show = false;
+                    ensureSwitzerland(true);
+                } else {
+                    ensureSwitzerland(false);
+                    if (osmDataSource) osmDataSource.show = true;
+                    loadOsmBuildingsNear(lon, lat);
+                }
+            }
+
+            return { syncRegion, getTilesets: () => loadedTilesets };
+        })();
+
+        // =========================================================================
+        // Vehicle, Camera & Controls (mirrors index.html)
+        // =========================================================================
+        const CAR_TYPES = [
+            { name: '세단', uri: './car_sedan.glb?v=2' },
+            { name: 'SUV',  uri: './car_suv.glb?v=2' },
+            { name: '소형', uri: './car_compact.glb?v=2' },
+        ];
+        const CAM_PRESETS = [
+            { name: '3인칭', dist: 16, pitch: -22, fpv: false, cinematic: false },
+            { name: '운전석', dist: 0.4, pitch: -4, fpv: true, cinematic: false },
+            { name: '쿼터뷰', dist: 42, pitch: -42, fpv: false, cinematic: false },
+            { name: '항공지도', dist: 92, pitch: -72, fpv: false, cinematic: false },
+            { name: '시네마틱', dist: 24, pitch: -14, fpv: false, cinematic: true },
+        ];
+
+        const car = {
+            active: false, mode: 'free',
+            lon: CENTER.lon, lat: CENTER.lat, h: 0,
+            heading: 0, speed: 0, roll: 0, pitch: 0,
+            walkY: 0, walkVy: 0, walkBob: 0, walkFpv: false,
+            planeAlt: 110, typeIdx: 0, camMode: 0,
+            dist: 16, pitchDeg: -22, camYawOffset: 0, scale: 1.2, yawOffsetDeg: 180,
+            entity: null, shadow: null, ready: false,
+        };
+        const M_PER_DEG_LAT = 111320;
+        let M_PER_DEG_LON = 111320 * Math.cos(CENTER.lat * Math.PI / 180);
+        let smoothCamAlt = null;
+
+        function setFreeControls(enabled) {
+            if (!viewer) return;
+            const c = viewer.scene.screenSpaceCameraController;
+            c.enableRotate = enabled; c.enableTranslate = enabled;
+            c.enableZoom = enabled; c.enableTilt = enabled; c.enableLook = enabled;
+        }
+
+        function sampleGlobeHeight(lon, lat) {
+            if (!viewer) return 0;
+            const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
+            return (typeof h === 'number' && isFinite(h)) ? h : 0;
+        }
+
+        function sampleGround(lon, lat) {
+            return sampleGlobeHeight(lon, lat);
+        }
+
+        function carOrient() {
+            const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h);
+            const yawOff = Cesium.Math.toRadians(car.yawOffsetDeg);
+            const hpr = new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2 + yawOff, car.pitch || 0, -car.roll);
+            return Cesium.Transforms.headingPitchRollQuaternion(pos, hpr);
+        }
+
+        function localOffsetPos(lon, lat, alt, heading, rightM, fwdM, upM) {
+            const sinH = Math.sin(heading), cosH = Math.cos(heading);
+            const east = fwdM * sinH + rightM * cosH;
+            const north = fwdM * cosH - rightM * sinH;
+            return Cesium.Cartesian3.fromDegrees(lon + east / M_PER_DEG_LON, lat + north / M_PER_DEG_LAT, alt + upM);
+        }
+
+        const extraModels = {
+            walkGlb: false, walkPrimitive: null, walkShadow: null, walkParts: [],
+            droneShadow: null, droneParts: [], rotorAngle: 0, walkSwing: 0, walkAnim: null, checked: false,
+        };
+
+        function setWalkAnimation(nextAnim) {
+            const m = extraModels.walkPrimitive;
+            if (!m || !m.activeAnimations || extraModels.walkAnim === nextAnim) return;
+            extraModels.walkAnim = nextAnim;
+            const idxMap = { idle: 0, walk: 1, run: 2, jump: 6 };
+            try {
+                m.activeAnimations.removeAll();
+                const loop = nextAnim === 'jump' ? Cesium.ModelAnimationLoop.NONE : Cesium.ModelAnimationLoop.REPEAT;
+                let added = null;
+                try { added = m.activeAnimations.add({ name: nextAnim, loop }); } catch (_) {}
+                if (!added && typeof idxMap[nextAnim] === 'number') m.activeAnimations.add({ index: idxMap[nextAnim], loop });
+            } catch (_) {}
+        }
+
+        function initCarEntity() {
+            if (car.ready || !viewer) return;
+            car.shadow = viewer.entities.add({
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.08), false),
+                orientation: new Cesium.CallbackProperty(() => carOrient(), false),
+                ellipsoid: { radii: new Cesium.Cartesian3(2.25 * car.scale, 1.02 * car.scale, 0.03), material: Cesium.Color.BLACK.withAlpha(0.35) },
+                show: false,
+            });
+            car.entity = viewer.entities.add({
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.1), false),
+                orientation: new Cesium.CallbackProperty(() => carOrient(), false),
+                model: { uri: CAR_TYPES[car.typeIdx].uri, scale: car.scale, minimumPixelSize: 36, maximumScale: 4.5, shadows: Cesium.ShadowMode.ENABLED },
+                show: false,
+            });
+
+            extraModels.walkShadow = viewer.entities.add({
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.04), false),
+                cylinder: { length: 0.02, topRadius: 0.42, bottomRadius: 0.42, material: Cesium.Color.BLACK.withAlpha(0.28) },
+                show: false,
+            });
+            const walkOrient = () => Cesium.Transforms.headingPitchRollQuaternion(
+                Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + car.walkY),
+                new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, 0, 0)
+            );
+            extraModels.walkParts = [
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0, 0, 1.56), false), ellipsoid: { radii: new Cesium.Cartesian3(0.17, 0.17, 0.19), material: Cesium.Color.fromCssColorString('#f5d0b5') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0, 0, 1.12), false), orientation: new Cesium.CallbackProperty(walkOrient, false), box: { dimensions: new Cesium.Cartesian3(0.28, 0.44, 0.56), material: Cesium.Color.fromCssColorString('#2563eb') }, show: false }),
+            ];
+
+            extraModels.droneShadow = viewer.entities.add({
+                position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 0.05), false),
+                cylinder: { length: 0.02, topRadius: 0.85, bottomRadius: 0.85, material: Cesium.Color.BLACK.withAlpha(0.24) },
+                show: false,
+            });
+            const droneOrient = () => Cesium.Transforms.headingPitchRollQuaternion(
+                Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt),
+                new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, -0.06, -car.roll)
+            );
+            const ffScale = 1.8;
+            extraModels.droneParts = [
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.44 * ffScale, 0.28 * ffScale, 0.11 * ffScale), material: Cesium.Color.fromCssColorString('#292e36') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.01 * ffScale, 0.055 * ffScale), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.34 * ffScale, 0.22 * ffScale, 0.05 * ffScale), material: Cesium.Color.fromCssColorString('#eb5714') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), new Cesium.HeadingPitchRoll(car.heading - Math.PI / 4, -0.06, -car.roll)), false), box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: Cesium.Color.fromCssColorString('#292e36') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), new Cesium.HeadingPitchRoll(car.heading - 3 * Math.PI / 4, -0.06, -car.roll)), false), box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: Cesium.Color.fromCssColorString('#292e36') }, show: false }),
+            ];
+
+            car.ready = true;
+            if (!extraModels.checked) {
+                extraModels.checked = true;
+                viewer.clock.shouldAnimate = true;
+                Cesium.Model.fromGltfAsync({
+                    url: './walker.glb?v=2',
+                    modelMatrix: Cesium.Transforms.headingPitchRollToFixedFrame(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h), new Cesium.HeadingPitchRoll(0, 0, 0)),
+                    show: false,
+                }).then((m) => {
+                    viewer.scene.primitives.add(m);
+                    extraModels.walkPrimitive = m;
+                    const r = (m.boundingSphere && m.boundingSphere.radius) || 1;
+                    m.scale = (r > 0.001 && r < 0.25) ? (1.0 / r) : 1.0;
+                    extraModels.walkGlb = true;
+                    setWalkAnimation('idle');
+                    updateEntityVisibility();
+                }).catch(() => {});
+            }
+        }
+
+        function updateEntityVisibility() {
+            const isCar = car.mode === 'car';
+            const isWalk = car.mode === 'walk' && !car.walkFpv;
+            const isPlane = car.mode === 'plane';
+            if (car.entity) car.entity.show = isCar;
+            if (car.shadow) car.shadow.show = isCar;
+            if (extraModels.walkShadow) extraModels.walkShadow.show = isWalk;
+            if (extraModels.walkPrimitive) extraModels.walkPrimitive.show = isWalk && extraModels.walkGlb;
+            extraModels.walkParts.forEach((p) => { p.show = isWalk && !extraModels.walkGlb; });
+            if (extraModels.droneShadow) extraModels.droneShadow.show = isPlane;
+            extraModels.droneParts.forEach((p) => { p.show = isPlane; });
+        }
+
+        let camToastTimer = null;
+        function showCamToast(text) {
+            const el = document.getElementById('camToast');
+            if (!el) return;
+            el.textContent = text;
+            el.classList.add('show');
+            if (camToastTimer) clearTimeout(camToastTimer);
+            camToastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+        }
+
+        function isCurrentFpv() {
+            return (car.mode === 'car' && CAM_PRESETS[car.camMode].fpv) || (car.mode === 'walk' && !!car.walkFpv);
+        }
+        function isCurrentCinematic() {
+            return car.mode === 'car' && !!CAM_PRESETS[car.camMode].cinematic;
+        }
+        function formatDistLabel(d) { return d < 10 ? `${d.toFixed(1)}m` : `${Math.round(d)}m`; }
+        function setCamPitch(v) { car.pitchDeg = Math.min(20, Math.max(-85, v)); rngPitch.value = Math.round(car.pitchDeg); valPitch.textContent = `${Math.round(car.pitchDeg)}°`; }
+        function setCamDist(v) { const max = car.mode === 'walk' ? 80 : 120; const min = car.mode === 'walk' ? 2.5 : 5; car.dist = Math.min(max, Math.max(min, v)); rngDist.value = car.dist < 10 ? car.dist.toFixed(1) : String(Math.round(car.dist)); valDist.textContent = formatDistLabel(car.dist); }
+        function updateCamSliders() {
+            car.dist = parseFloat(rngDist.value); car.pitchDeg = parseFloat(rngPitch.value); car.scale = parseFloat(rngScale.value);
+            valDist.textContent = formatDistLabel(car.dist); valPitch.textContent = `${Math.round(car.pitchDeg)}°`; valScale.textContent = `${car.scale.toFixed(1)}×`;
+            if (car.entity && car.entity.model) car.entity.model.scale = car.scale;
+        }
+        function syncCameraSlidersVisibility() {
+            slidersEl.style.display = (car.active && !isCurrentFpv() && !isCurrentCinematic()) ? 'grid' : 'none';
+            slidersEl.querySelectorAll('.car-only-slider').forEach((el) => { el.style.display = car.mode === 'car' ? '' : 'none'; });
+            smoothCamAlt = null;
+        }
+
+        function setMode(newMode) {
+            if (!viewer) return;
+            initCarEntity();
+            sfx.init(); sfx.playClick();
+            const target = (car.mode === newMode) ? 'free' : newMode;
+            if (target !== 'car' && bugakTour.isActive()) bugakTour.stop('silent');
+            const prevMode = car.mode;
+            car.mode = target; car.active = (target !== 'free');
+            car.speed = 0; car.roll = 0; car.pitch = 0; car.walkY = 0; car.walkVy = 0; car.camYawOffset = 0;
+            setFreeControls(!car.active);
+            updateEntityVisibility();
+            touchControlsEl.style.display = car.active ? 'block' : 'none';
+
+            btnModeCar.style.background = target === 'car' ? '#2563eb' : '';
+            btnModeWalk.style.background = target === 'walk' ? '#16a34a' : '';
+            btnModePlane.style.background = target === 'plane' ? '#0284c7' : '';
+            btnType.style.display = target === 'car' ? '' : 'none';
+            btnCam.style.display = (target === 'car' || target === 'walk') ? '' : 'none';
+            btnReset.style.display = car.active ? '' : 'none';
+            syncCameraSlidersVisibility();
+
+            if (target === 'car') {
+                btnCam.textContent = `시점: ${CAM_PRESETS[car.camMode].name} (V)`;
+                car.h = sampleGround(car.lon, car.lat);
+                if (prevMode !== 'car') { car.dist = 16; car.pitchDeg = -22; }
+                setCamDist(car.dist); setCamPitch(car.pitchDeg);
+            } else if (target === 'walk') {
+                car.h = sampleGround(car.lon, car.lat);
+                car.dist = 5.5; car.pitchDeg = car.walkFpv ? -4 : -14;
+                btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
+                setCamDist(car.dist); setCamPitch(car.pitchDeg);
+            } else if (target === 'plane') {
+                car.h = sampleGround(car.lon, car.lat);
+                car.planeAlt = Math.max(car.h + 75, prevMode === 'plane' ? car.planeAlt : car.h + 75);
+                car.dist = 10; car.pitchDeg = -15; setCamDist(car.dist); setCamPitch(car.pitchDeg);
+            }
+        }
+        function toggleCar() {
+            if (!car.active) setMode('car');
+            else if (car.mode === 'car') setMode('walk');
+            else if (car.mode === 'walk') setMode('plane');
+            else setMode('free');
+        }
+        function cycleCarType() {
+            car.typeIdx = (car.typeIdx + 1) % CAR_TYPES.length;
+            btnType.textContent = `차종: ${CAR_TYPES[car.typeIdx].name} (C)`;
+            if (car.entity && car.entity.model) car.entity.model.uri = CAR_TYPES[car.typeIdx].uri;
+        }
+        function resetCar() {
+            if (bugakTour.isActive()) bugakTour.stop('silent');
+            car.lon = currentPlace.lon; car.lat = currentPlace.lat;
+            M_PER_DEG_LON = 111320 * Math.cos(car.lat * Math.PI / 180);
+            car.heading = 0; car.camYawOffset = 0; car.speed = 0; car.roll = 0; car.pitch = 0;
+            car.h = sampleGround(car.lon, car.lat);
+            if (!car.active) toggleCar();
+        }
+
+        const cineCam = (() => {
+            const SHOTS = [
+                { yawOff: -0.46, dist: 15.5, height: 4.8,  lookAhead: 12, lookUp: 1.8 },
+                { yawOff:  0.25, dist: 34.0, height: 42.0, lookAhead: 16, lookUp: 1.0 },
+                { yawOff:  1.28, dist: 24.0, height: 9.5,  lookAhead: 10, lookUp: 2.0 },
+                { yawOff:  2.62, dist: 21.5, height: 11.5, lookAhead: -3, lookUp: 2.2 },
+            ];
+            let elapsed = 0, smoothPos = null, smoothTarget = null;
+            function reset() { elapsed = 0; smoothPos = null; smoothTarget = null; }
+            function lerp(a, b, t) { return a + (b - a) * t; }
+            function smoothstep(x) { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); }
+            function stepAndApply(dt, cam) {
+                elapsed += dt;
+                const cycleT = elapsed % (SHOTS.length * 10);
+                const idx = Math.floor(cycleT / 10);
+                const nextIdx = (idx + 1) % SHOTS.length;
+                const localFrac = (cycleT - idx * 10) / 10;
+                const blend = localFrac <= 0.62 ? 0 : smoothstep((localFrac - 0.62) / 0.38);
+                const a = SHOTS[idx], b = SHOTS[nextIdx];
+                let dYaw = b.yawOff - a.yawOff;
+                while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+                while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+                const isTour = bugakTour.isActive();
+                const dist = Math.max(10, (lerp(a.dist, b.dist, blend) + Math.sin(elapsed * 0.35 + 1.1) * 1.1) * (isTour ? 1.22 : 1));
+                const height = Math.max(3.8, (lerp(a.height, b.height, blend) + Math.cos(elapsed * 0.4) * 0.55) * (isTour ? 0.86 : 1));
+                const orbitAngle = car.heading + Math.PI + a.yawOff + dYaw * blend + Math.sin(elapsed * 0.45) * 0.05;
+                const dLon = car.lon + (Math.sin(orbitAngle) * dist) / M_PER_DEG_LON;
+                const dLat = car.lat + (Math.cos(orbitAngle) * dist) / M_PER_DEG_LAT;
+                const dAlt = Math.max(car.h + height, sampleGlobeHeight(dLon, dLat) + 5.5);
+                const lookAhead = lerp(a.lookAhead, b.lookAhead, blend) * (isTour ? 1.15 : 1);
+                const tLon = car.lon + (Math.sin(car.heading) * lookAhead) / M_PER_DEG_LON;
+                const tLat = car.lat + (Math.cos(car.heading) * lookAhead) / M_PER_DEG_LAT;
+                const tAlt = car.h + lerp(a.lookUp, b.lookUp, blend);
+                const jump = smoothPos ? Math.hypot((dLon - smoothPos.lon) * M_PER_DEG_LON, (dLat - smoothPos.lat) * M_PER_DEG_LAT) : Infinity;
+                if (!smoothPos || jump > 280) {
+                    smoothPos = { lon: dLon, lat: dLat, alt: dAlt };
+                    smoothTarget = { lon: tLon, lat: tLat, alt: tAlt };
+                } else {
+                    const pa = 1 - Math.exp(-dt * 2.8), ta = 1 - Math.exp(-dt * 4.5);
+                    smoothPos.lon += (dLon - smoothPos.lon) * pa;
+                    smoothPos.lat += (dLat - smoothPos.lat) * pa;
+                    smoothPos.alt = Math.max(smoothPos.alt + (dAlt - smoothPos.alt) * pa, sampleGlobeHeight(smoothPos.lon, smoothPos.lat) + 5.5);
+                    smoothTarget.lon += (tLon - smoothTarget.lon) * ta;
+                    smoothTarget.lat += (tLat - smoothTarget.lat) * ta;
+                    smoothTarget.alt += (tAlt - smoothTarget.alt) * ta;
+                }
+                const dE = (smoothTarget.lon - smoothPos.lon) * M_PER_DEG_LON;
+                const dN = (smoothTarget.lat - smoothPos.lat) * M_PER_DEG_LAT;
+                const dU = smoothTarget.alt - smoothPos.alt;
+                cam.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(smoothPos.lon, smoothPos.lat, smoothPos.alt),
+                    orientation: { heading: Math.atan2(dE, dN), pitch: Math.max(-1.42, Math.min(0.35, Math.atan2(dU, Math.max(0.5, Math.hypot(dE, dN))))), roll: 0 },
+                });
+            }
+            return { reset, stepAndApply };
+        })();
+
+        function cycleCam() {
+            if (car.mode === 'walk') {
+                car.walkFpv = !car.walkFpv; car.camYawOffset = 0; car.pitchDeg = car.walkFpv ? -4 : -14;
+                setCamPitch(car.pitchDeg); btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
+                showCamToast(`📷 시점: ${car.walkFpv ? '1인칭' : '3인칭'}`);
+                updateEntityVisibility(); syncCameraSlidersVisibility(); return;
+            }
+            car.camMode = (car.camMode + 1) % CAM_PRESETS.length;
+            car.camYawOffset = 0;
+            const p = CAM_PRESETS[car.camMode];
+            btnCam.textContent = `시점: ${p.name} (V)`;
+            if (p.cinematic) { cineCam.reset(); showCamToast('🎬 시점: 시네마틱'); }
+            else { showCamToast(`📷 시점: ${p.name}`); if (!p.fpv) { setCamDist(p.dist); setCamPitch(p.pitch); } }
+            syncCameraSlidersVisibility();
+        }
+
+        // =========================================================================
+        // Global Free Search: 1st Photon (Komoot) -> 2nd Nominatim (OSM) + 7d Cache
+        // =========================================================================
+        const SEARCH_CACHE_KEY = 'world_search_cache_v1';
+        const SEARCH_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
+        function readSearchCache(k) {
+            try {
+                const m = JSON.parse(localStorage.getItem(SEARCH_CACHE_KEY) || 'null');
+                if (m && m[k] && (Date.now() - m[k].t) < SEARCH_CACHE_TTL) return m[k].d;
+            } catch (_) {}
+            return null;
+        }
+        function writeSearchCache(k, data) {
+            try {
+                const m = JSON.parse(localStorage.getItem(SEARCH_CACHE_KEY) || '{}');
+                const keys = Object.keys(m);
+                if (keys.length >= 120) {
+                    keys.sort((a, b) => (m[a].t || 0) - (m[b].t || 0)).slice(0, 30).forEach((x) => delete m[x]);
+                }
+                m[k] = { t: Date.now(), d: data };
+                localStorage.setItem(SEARCH_CACHE_KEY, JSON.stringify(m));
+            } catch (_) {}
+        }
+
+        async function searchGlobalPlaces(query) {
+            const q = query.trim();
+            if (!q) return [];
+            const qLow = q.toLowerCase();
+            // 0. Instant match from built-in 48 world landmarks
+            const localHits = Object.values(WORLD_LANDMARKS)
+                .filter((lm) => lm.name.toLowerCase().includes(qLow) || lm.region.toLowerCase().includes(qLow))
+                .slice(0, 3)
+                .map((lm) => ({ title: lm.name, addr: `세계 명소 · ${lm.region}`, lon: lm.lon, lat: lm.lat }));
+
+            const cached = readSearchCache(qLow);
+            if (cached) {
+                const merged = [...localHits];
+                cached.forEach((it) => { if (!merged.some((m) => Math.abs(m.lon - it.lon) < 0.001 && Math.abs(m.lat - it.lat) < 0.001)) merged.push(it); });
+                return merged.slice(0, 7);
+            }
+
+            let remote = [];
+            // 1st: Photon (Komoot) — fast fuzzy search
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 5000);
+                const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6`, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (res.ok) {
+                    const data = await res.json();
+                    remote = (data.features || []).map((f) => {
+                        const p = f.properties || {};
+                        const c = f.geometry && f.geometry.coordinates;
+                        const title = p.name || p.street || p.city || p.country || q;
+                        const addr = [p.city || p.county, p.state, p.country].filter(Boolean).join(', ');
+                        return { title, addr, lon: c && c[0], lat: c && c[1] };
+                    }).filter((x) => isFinite(x.lon) && isFinite(x.lat));
+                }
+            } catch (_) {}
+
+            // 2nd: Nominatim (OSM) fallback with Korean language preference
+            if (remote.length === 0) {
+                try {
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 6000);
+                    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=ko,en&q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+                    clearTimeout(timer);
+                    if (res.ok) {
+                        const arr = await res.json();
+                        remote = (arr || []).map((it) => {
+                            const parts = (it.display_name || '').split(',').map((s) => s.trim());
+                            return { title: parts[0] || q, addr: parts.slice(1, 4).join(', '), lon: parseFloat(it.lon), lat: parseFloat(it.lat) };
+                        }).filter((x) => isFinite(x.lon) && isFinite(x.lat));
+                    }
+                } catch (_) {}
+            }
+
+            if (remote.length > 0) writeSearchCache(qLow, remote);
+            const merged = [...localHits];
+            remote.forEach((it) => {
+                if (!merged.some((m) => Math.abs(m.lon - it.lon) < 0.001 && Math.abs(m.lat - it.lat) < 0.001)) merged.push(it);
+            });
+            return merged.slice(0, 7);
+        }
+
+        function closeAllPopups() {
+            searchResults.style.display = 'none';
+            presetMenu.style.display = 'none';
+            btnPresets.textContent = '세계 명소 48 ▾';
+            ['tourMenu', 'envMenu', 'routeMenu'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
+        }
+
+        let panelCollapsed = false;
+        function togglePanel() {
+            panelCollapsed = !panelCollapsed;
+            panelBody.style.display = panelCollapsed ? 'none' : '';
+            btnTogglePanel.textContent = panelCollapsed ? '패널 열기 ▴' : '패널 접기 ▾';
+            if (panelCollapsed) closeAllPopups();
+        }
+        function togglePresets() {
+            const open = presetMenu.style.display === 'block';
+            closeAllPopups();
+            if (!open) { presetMenu.style.display = 'block'; btnPresets.textContent = '세계 명소 48 ▴'; }
+        }
+        function goLandmark(key) {
+            const p = WORLD_LANDMARKS[key];
+            if (!p) return;
+            closeAllPopups();
+            jumpToPlace(p.lon, p.lat, p.name, p.headingDeg || 0);
+        }
+
+        async function doSearch() {
+            const q = searchInput.value.trim();
+            if (!q) { searchResults.style.display = 'none'; return; }
+            searchResults.innerHTML = '<div class="search-msg">전 세계 장소 검색 중...</div>';
+            searchResults.style.display = 'block';
+            const items = await searchGlobalPlaces(q);
+            if (items.length === 0) {
+                searchResults.innerHTML = '<div class="search-msg">검색 결과가 없습니다. 영문명(예: Tokyo Tower, Eiffel Tower)으로도 시도해 보세요.</div>';
+                return;
+            }
+            searchResults.innerHTML = '';
+            items.forEach((item) => {
+                const row = document.createElement('div');
+                row.className = 'search-item';
+                row.innerHTML = `<div class="search-item-title">${item.title}</div><div class="search-item-addr">${item.addr || ''}</div>`;
+                row.onclick = () => jumpToPlace(item.lon, item.lat, item.title);
+                searchResults.appendChild(row);
+            });
+        }
+
+        function jumpToPlace(lon, lat, label, headingDeg = 0) {
+            if (!viewer) return;
+            if (bugakTour.isActive()) bugakTour.stop('silent');
+            initCarEntity();
+            currentPlace = { name: label, lon, lat };
+            panelTitle.textContent = `🌍 ${label}`;
+            closeAllPopups();
+            searchInput.blur();
+
+            const headingRad = Cesium.Math.toRadians(headingDeg);
+            car.lon = lon; car.lat = lat;
+            M_PER_DEG_LON = 111320 * Math.cos(lat * Math.PI / 180);
+            car.heading = headingRad; car.camYawOffset = 0; car.speed = 0; car.roll = 0; car.pitch = 0;
+            smoothCamAlt = null;
+            global3D.syncRegion(lon, lat);
+            car.h = sampleGround(lon, lat);
+            if (!car.active) toggleCar();
+
+            const pitchRad = Cesium.Math.toRadians(car.pitchDeg);
+            const horiz = car.dist * Math.cos(pitchRad);
+            const vert = Math.max(2.2, car.dist * Math.sin(-pitchRad) + 1.6);
+            viewer.camera.setView({
+                destination: Cesium.Cartesian3.fromDegrees(lon - (Math.sin(headingRad) * horiz) / M_PER_DEG_LON, lat - (Math.cos(headingRad) * horiz) / M_PER_DEG_LAT, car.h + vert),
+                orientation: { heading: headingRad, pitch: pitchRad, roll: 0 },
+            });
+            [500, 1500].forEach((ms) => setTimeout(() => { car.h = sampleGround(car.lon, car.lat); }, ms));
+            statusEl.textContent = `📍 ${label} 도착 · W/↑ 키로 바로 출발하세요!`;
+        }
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
+            else if (e.key === 'Escape') { closeAllPopups(); searchInput.blur(); }
+            e.stopPropagation();
+        });
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-wrap, #tourMenu, #btnTour, #btnTourSwitch, #envMenu, #btnEnv, #routeMenu, #btnCustomRoute')) {
+                closeAllPopups();
+            }
+        });
+
+        // Camera drag/wheel orbit
+        function isUiOverlayTarget(t) { return !!(t && t.closest && t.closest('#hud, #joyBase, #pedalGroup, #status, #minimapWrap, button, input, a, select')); }
+        window.addEventListener('wheel', (e) => {
+            if (!car.active || isCurrentFpv() || isUiOverlayTarget(e.target)) return;
+            e.preventDefault(); e.stopPropagation();
+            setCamDist(car.dist + Math.sign(e.deltaY) * Math.max(0.8, car.dist * 0.12));
+        }, { passive: false, capture: true });
+
+        let camDragId = null, lastDX = 0, lastDY = 0;
+        window.addEventListener('contextmenu', (e) => { if (car.active && !isUiOverlayTarget(e.target)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+        window.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' || !car.active || (e.button !== 0 && e.button !== 2) || isUiOverlayTarget(e.target)) return;
+            if (e.button === 0 && e.target && e.target.tagName !== 'CANVAS') return;
+            camDragId = e.pointerId; lastDX = e.clientX; lastDY = e.clientY;
+        }, { capture: true });
+        window.addEventListener('pointermove', (e) => {
+            if (camDragId === null || e.pointerId !== camDragId || !car.active) return;
+            car.camYawOffset += (e.clientX - lastDX) * 0.008;
+            setCamPitch(car.pitchDeg + (e.clientY - lastDY) * 0.28);
+            lastDX = e.clientX; lastDY = e.clientY;
+        }, { capture: true });
+        window.addEventListener('pointerup', (e) => { if (e.pointerId === camDragId) camDragId = null; }, { capture: true });
+        window.addEventListener('dblclick', (e) => { if (car.active && !isUiOverlayTarget(e.target) && e.target.tagName === 'CANVAS') car.camYawOffset = 0; }, { capture: true });
+
+        // Keys & touch
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            const ae = document.activeElement;
+            if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+            if (!e.repeat) {
+                if (e.code === 'KeyB') toggleCar();
+                if (e.code === 'KeyV' && car.active) cycleCam();
+                if (e.code === 'KeyC' && car.active) cycleCarType();
+                if (e.code === 'KeyT') envSystem.cycleLight();
+                if (e.code === 'KeyR') envSystem.cycleWeather();
+                if (e.code === 'KeyM') envSystem.toggleBgm();
+                if (e.code === 'KeyN') toggleMinimapVisibility();
+            }
+            keys[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        let touchSteer = 0, touchFwd = 0, touchAccel = false, touchBrake = false;
+        (function setupTouch() {
+            const jb = document.getElementById('joyBase'), jk = document.getElementById('joyKnob');
+            let pid = null;
+            const upd = (x, y) => {
+                const r = jb.getBoundingClientRect();
+                let dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+                const d = Math.hypot(dx, dy); if (d > 34) { dx = dx / d * 34; dy = dy / d * 34; }
+                touchSteer = dx / 34; touchFwd = -dy / 34; jk.style.transform = `translate(${dx}px,${dy}px)`;
+            };
+            jb.addEventListener('pointerdown', (e) => { pid = e.pointerId; jb.setPointerCapture(pid); upd(e.clientX, e.clientY); e.preventDefault(); });
+            jb.addEventListener('pointermove', (e) => { if (e.pointerId === pid) upd(e.clientX, e.clientY); });
+            jb.addEventListener('pointerup', (e) => { if (e.pointerId === pid) { pid = null; touchSteer = 0; touchFwd = 0; jk.style.transform = ''; } });
+            const bind = (el, fn) => {
+                el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); fn(true); e.preventDefault(); });
+                el.addEventListener('pointerup', () => fn(false));
+                el.addEventListener('pointercancel', () => fn(false));
+            };
+            bind(btnGasEl, (v) => { touchAccel = v; }); bind(btnBrakeEl, (v) => { touchBrake = v; });
+        })();
+
+        // =========================================================================
+        // SFX + Environment (Time, Weather, 14 Metro BGM, Ultra PC Graphics)
+        // =========================================================================
+        const btnSoundEl = document.getElementById('btnSound');
+        const sfx = (() => {
+            let ctx = null, master = null, engOsc = null, engSub = null, engFilter = null, engGain = null;
+            let muted = false, initialized = false;
+            function init() {
+                if (initialized) { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+                const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+                ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.35; master.connect(ctx.destination);
+                engFilter = ctx.createBiquadFilter(); engFilter.type = 'lowpass'; engFilter.frequency.value = 180;
+                engGain = ctx.createGain(); engGain.gain.value = 0;
+                engOsc = ctx.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 55;
+                engSub = ctx.createOscillator(); engSub.type = 'triangle'; engSub.frequency.value = 27.5;
+                engOsc.connect(engFilter); engSub.connect(engFilter); engFilter.connect(engGain); engGain.connect(master);
+                engOsc.start(); engSub.start(); initialized = true;
+            }
+            function update(mode, speedAbs, opts = {}) {
+                if (!initialized || !ctx || ctx.state !== 'running') return;
+                const t = ctx.currentTime;
+                if (mode === 'car') {
+                    const r = Math.min(1, speedAbs / 65);
+                    const f = 50 + r * 155 + (opts.accelOn ? 18 : 0);
+                    engOsc.frequency.setTargetAtTime(f, t, 0.06);
+                    engSub.frequency.setTargetAtTime(f * 0.5, t, 0.06);
+                    engFilter.frequency.setTargetAtTime(190 + r * 750, t, 0.08);
+                    engGain.gain.setTargetAtTime(0.05 + r * 0.14 + (opts.accelOn ? 0.05 : 0), t, 0.08);
+                } else {
+                    engGain.gain.setTargetAtTime(0, t, 0.1);
+                }
+            }
+            function playClick() {
+                if (!initialized || muted || !ctx || ctx.state !== 'running') return;
+                const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+                o.frequency.setValueAtTime(560, t); o.frequency.exponentialRampToValueAtTime(760, t + 0.06);
+                g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+                o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.09);
+            }
+            function toggle() {
+                init(); muted = !muted;
+                if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.35, ctx.currentTime, 0.04);
+                if (btnSoundEl) btnSoundEl.textContent = muted ? '🔇 음소거' : '🔊 소리';
+                if (!muted) playClick();
+            }
+            return { init, update, playClick, toggle, getContext: () => ctx, isMuted: () => muted };
+        })();
+        function toggleSound() { sfx.toggle(); }
+        window.addEventListener('pointerdown', () => { sfx.init(); envSystem.unlockAudio(); }, { passive: true });
+        window.addEventListener('keydown', () => { sfx.init(); envSystem.unlockAudio(); }, { passive: true });
+
+        const envSystem = (() => {
+            const PREFS_KEY = 'world_env_prefs_v1';
+            const isMobile = !!(window.matchMedia && (window.matchMedia('(max-width: 768px)').matches || window.matchMedia('(pointer: coarse)').matches));
+            const GRAPHICS_PRESETS = [
+                { id: 'standard', icon: '⚡', ko: '표준', desc: '기본 렌더링 (모바일 권장)' },
+                { id: 'high', icon: '🖥️', ko: '높음', desc: 'HiDPI 1.5x · MSAA 2x · 2K 그림자 · 선명도 보정' },
+                { id: 'ultra', icon: '✨', ko: '울트라 PC', desc: 'HiDPI 2x · MSAA 4x · 4K 그림자 · SSAO · CAS 샤프닝' },
+            ];
+            const TIME_PRESETS = [
+                { id: 'real', t: null, icon: '🕒', ko: '현재 시각' },
+                { id: 'sunrise', t: 0.27, icon: '🌅', ko: '일출' },
+                { id: 'day', t: 0.50, icon: '☀️', ko: '낮' },
+                { id: 'golden', t: 0.77, icon: '🌇', ko: '노을' },
+                { id: 'dusk', t: 0.81, icon: '🌆', ko: '일몰' },
+                { id: 'twilight', t: 0.85, icon: '🌌', ko: '황혼' },
+                { id: 'night', t: 0.95, icon: '🌙', ko: '밤' },
+            ];
+            const WEATHER_PRESETS = [
+                { id: 'clear', icon: '☀️', ko: '맑음', brightMul: 1.0, satMul: 1.0 },
+                { id: 'cloudy', icon: '⛅', ko: '구름 많음', brightMul: 0.94, satMul: 0.90 },
+                { id: 'misty', icon: '🌫️', ko: '안개', brightMul: 0.95, satMul: 0.76 },
+                { id: 'overcast', icon: '☁️', ko: '흐림', brightMul: 0.86, satMul: 0.72 },
+                { id: 'wind', icon: '💨', ko: '바람', brightMul: 0.97, satMul: 0.95 },
+                { id: 'rain', icon: '🌧️', ko: '비', brightMul: 0.78, satMul: 0.70 },
+                { id: 'storm', icon: '⛈️', ko: '폭풍우', brightMul: 0.68, satMul: 0.62 },
+                { id: 'thunder', icon: '⚡', ko: '뇌우·번개', brightMul: 0.64, satMul: 0.58 },
+                { id: 'snow', icon: '❄️', ko: '눈', brightMul: 0.96, satMul: 0.76 },
+            ];
+            const BGM_TRACKS = ['acoustic_folk','ambient_dawn','bossa_sunset','citypop_drive','classical_piano','golden','jazz_lounge','lofi_cafe','night','orchestral_hope','rain','rainy_jazz','snow','synthwave_night'];
+            const BGM_LABELS = {
+                acoustic_folk:'어쿠스틱 포크', ambient_dawn:'새벽 앰비언트', bossa_sunset:'노을 보사노바', citypop_drive:'시티팝 드라이브',
+                classical_piano:'클래식 피아노', golden:'골든 아워', jazz_lounge:'재즈 라운지', lofi_cafe:'로파이 카페',
+                night:'도시의 밤', orchestral_hope:'오케스트라', rain:'빗속의 선율', rainy_jazz:'비 오는 재즈', snow:'눈 내리는 겨울', synthwave_night:'신스웨이브 나이트',
+            };
+            const COMBO_POOLS = {
+                storm_night:['rainy_jazz','rain','synthwave_night'], storm_day:['rain','orchestral_hope','rainy_jazz'],
+                rain_night:['rainy_jazz','rain','lofi_cafe'], rain_day:['rain','classical_piano','lofi_cafe'],
+                snow_night:['snow','ambient_dawn','jazz_lounge'], snow_day:['snow','orchestral_hope','classical_piano'],
+                wind_night:['synthwave_night','citypop_drive','night'], wind_day:['citypop_drive','bossa_sunset','acoustic_folk'],
+                misty_night:['ambient_dawn','night','lofi_cafe'], misty_day:['ambient_dawn','classical_piano','bossa_sunset'],
+                cloudy_night:['lofi_cafe','jazz_lounge','night'], cloudy_day:['lofi_cafe','acoustic_folk','bossa_sunset'],
+                clear_night:['night','citypop_drive','synthwave_night','jazz_lounge'], clear_day:['golden','bossa_sunset','acoustic_folk','citypop_drive','orchestral_hope'],
+            };
+
+            const state = { light: 'day', weather: 'clear', bgmEnabled: true, bgmVolume: 0.65, graphics: isMobile ? 'standard' : 'ultra' };
+            try {
+                const s = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+                if (s) Object.assign(state, s);
+            } catch (_) {}
+            function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(state)); } catch (_) {} }
+
+            const envTintEl = document.getElementById('envTint');
+            const wCanvas = document.getElementById('weatherCanvas');
+            const wCtx = wCanvas ? wCanvas.getContext('2d') : null;
+            const envMenuEl = document.getElementById('envMenu');
+            const btnEnvEl = document.getElementById('btnEnv');
+            const vmapNode = document.getElementById('vmap');
+
+            let cw = window.innerWidth, ch = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+            function resize() { dpr = Math.min(window.devicePixelRatio || 1, 2); cw = window.innerWidth; ch = window.innerHeight; wCanvas.width = Math.round(cw * dpr); wCanvas.height = Math.round(ch * dpr); }
+            resize(); window.addEventListener('resize', resize);
+
+            let ultraPostStage = null;
+            const postUniforms = { uSharpen: 0.42, uContrast: 1.06, uSaturation: 1.07, uVignette: 0.06 };
+            function applyGraphicsQuality() {
+                if (!viewer) return;
+                const scene = viewer.scene;
+                const isUltra = state.graphics === 'ultra', isHigh = state.graphics === 'high', isEnh = isUltra || isHigh;
+                try { viewer.resolutionScale = isUltra ? Math.min(window.devicePixelRatio || 1, 2.0) : (isHigh ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.0); } catch (_) {}
+                try { if ('msaaSamples' in scene) scene.msaaSamples = isUltra ? 4 : (isHigh ? 2 : 1); } catch (_) {}
+                try { if (scene.postProcessStages.fxaa) scene.postProcessStages.fxaa.enabled = isEnh; } catch (_) {}
+                try { scene.globe.maximumScreenSpaceError = isUltra ? 1.0 : (isHigh ? 1.5 : 2.5); } catch (_) {}
+                try {
+                    viewer.shadows = isEnh;
+                    if (viewer.shadowMap) { viewer.shadowMap.softShadows = isEnh; viewer.shadowMap.size = isUltra ? 4096 : 2048; viewer.shadowMap.darkness = 0.48; }
+                } catch (_) {}
+                try {
+                    const ao = scene.postProcessStages.ambientOcclusion;
+                    if (ao) ao.enabled = isUltra;
+                } catch (_) {}
+                try {
+                    if (isEnh && !ultraPostStage) {
+                        ultraPostStage = scene.postProcessStages.add(new Cesium.PostProcessStage({
+                            name: 'world_ultra_post',
+                            fragmentShader: `
+                                uniform sampler2D colorTexture;
+                                uniform float uSharpen; uniform float uContrast; uniform float uSaturation; uniform float uVignette;
+                                varying vec2 v_textureCoordinates;
+                                void main() {
+                                    vec2 uv = v_textureCoordinates;
+                                    vec4 b = texture2D(colorTexture, uv);
+                                    vec3 col = b.rgb;
+                                    if (uSharpen > 0.001) {
+                                        vec2 px = 1.0 / czm_viewport.zw;
+                                        vec3 blur = (texture2D(colorTexture, uv + vec2(0.0, px.y)).rgb + texture2D(colorTexture, uv - vec2(0.0, px.y)).rgb + texture2D(colorTexture, uv + vec2(px.x, 0.0)).rgb + texture2D(colorTexture, uv - vec2(px.x, 0.0)).rgb) * 0.25;
+                                        col = max(col + clamp((col - blur) * uSharpen, -0.12, 0.12), 0.0);
+                                    }
+                                    col = (col - 0.5) * uContrast + 0.5;
+                                    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                                    col = mix(vec3(l), col, uSaturation);
+                                    vec2 p = uv * 2.0 - 1.0;
+                                    col *= 1.0 - clamp(dot(p, p) * uVignette, 0.0, 0.16);
+                                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), b.a);
+                                }
+                            `,
+                            uniforms: {
+                                uSharpen: () => postUniforms.uSharpen,
+                                uContrast: () => postUniforms.uContrast,
+                                uSaturation: () => postUniforms.uSaturation,
+                                uVignette: () => postUniforms.uVignette,
+                            },
+                        }));
+                    }
+                    if (ultraPostStage) {
+                        ultraPostStage.enabled = isEnh;
+                        postUniforms.uSharpen = isUltra ? 0.42 : 0.24;
+                        postUniforms.uContrast = isUltra ? 1.06 : 1.03;
+                        postUniforms.uSaturation = isUltra ? 1.07 : 1.03;
+                        postUniforms.uVignette = isUltra ? 0.06 : 0.03;
+                    }
+                } catch (_) {}
+            }
+
+            function getIsNight() {
+                if (state.light === 'night' || state.light === 'twilight' || state.light === 'dusk') return true;
+                if (state.light === 'real') { const h = new Date().getHours(); return h >= 19 || h < 6; }
+                return false;
+            }
+
+            function applyAtmosphere() {
+                const wx = WEATHER_PRESETS.find((w) => w.id === state.weather) || WEATHER_PRESETS[0];
+                const tintMap = {
+                    day: [0,0,0,0, 1.0, 1.0],
+                    sunrise: [255,175,115,0.18, 0.96, 1.12],
+                    golden: [246,178,106,0.22, 0.96, 1.16],
+                    dusk: [185,95,70,0.30, 0.82, 1.10],
+                    twilight: [36,50,104,0.44, 0.65, 0.92],
+                    night: [10,18,44,0.54, 0.52, 0.78],
+                };
+                const key = state.light === 'real' ? (getIsNight() ? 'night' : 'day') : state.light;
+                const t = tintMap[key] || tintMap.day;
+                const b = Math.max(0.42, t[4] * wx.brightMul), s = Math.max(0.48, t[5] * wx.satMul);
+                vmapNode.style.filter = (Math.abs(b - 1) > 0.01 || Math.abs(s - 1) > 0.01) ? `brightness(${b.toFixed(2)}) saturate(${s.toFixed(2)})` : '';
+                const extraA = (state.weather === 'rain' || state.weather === 'storm' || state.weather === 'thunder') ? 0.18 : (state.weather === 'misty' ? 0.22 : 0);
+                const a = Math.min(0.68, t[3] + extraA);
+                envTintEl.style.background = a < 0.01 ? 'none' : `linear-gradient(180deg, rgba(${t[0]},${t[1]},${t[2]},${a.toFixed(2)}) 0%, rgba(${t[0]},${t[1]},${t[2]},${(a*0.45).toFixed(2)}) 100%)`;
+            }
+
+            // Weather particles (rain / snow / wind / stars / lightning)
+            const rain = Array.from({ length: 220 }, () => ({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.8, len: 14 + Math.random() * 22, spd: 540 + Math.random() * 440 }));
+            const snow = Array.from({ length: 180 }, () => ({ x: Math.random(), y: Math.random(), r: 1.2 + Math.random() * 2.8, spd: 40 + Math.random() * 68, ph: Math.random() * 6.28 }));
+            const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * 0.42, r: 0.7 + Math.random() * 1.3, ph: Math.random() * 6.28 }));
+            let wTime = 0, flash = 0, nextFlash = 2.5;
+
+            function drawWeather(dt) {
+                wCtx.clearRect(0, 0, wCanvas.width, wCanvas.height);
+                wTime += dt;
+                const w = wCanvas.width, h = wCanvas.height;
+                if (getIsNight() && (state.weather === 'clear' || state.weather === 'wind')) {
+                    for (const st of stars) {
+                        const a = 0.4 + 0.45 * Math.sin(wTime * 2 + st.ph);
+                        wCtx.fillStyle = `rgba(232,242,255,${a.toFixed(2)})`;
+                        wCtx.beginPath(); wCtx.arc(st.x * w, st.y * h, st.r * dpr, 0, 6.28); wCtx.fill();
+                    }
+                }
+                if (state.weather === 'rain' || state.weather === 'storm' || state.weather === 'thunder') {
+                    const st = state.weather !== 'rain';
+                    wCtx.strokeStyle = 'rgba(210,228,248,0.45)';
+                    wCtx.lineWidth = 1.2 * dpr;
+                    for (const r of rain) {
+                        const vy = r.spd * r.z * (st ? 1.4 : 1) * dpr * dt;
+                        r.y += vy / h; r.x -= (vy * (st ? 0.3 : 0.14)) / w;
+                        if (r.y > 1.05) { r.y = -0.05; r.x = Math.random(); }
+                        if (r.x < -0.05) r.x += 1.1;
+                        wCtx.beginPath(); wCtx.moveTo(r.x * w, r.y * h); wCtx.lineTo(r.x * w - r.len * 0.2 * dpr, r.y * h + r.len * dpr); wCtx.stroke();
+                    }
+                    if (st) {
+                        nextFlash -= dt;
+                        if (nextFlash <= 0) { flash = 0.7; nextFlash = 2.5 + Math.random() * 5; }
+                        if (flash > 0.01) { wCtx.fillStyle = `rgba(220,235,255,${(flash * 0.32).toFixed(2)})`; wCtx.fillRect(0, 0, w, h); flash *= Math.exp(-dt * 8); }
+                    }
+                } else if (state.weather === 'snow') {
+                    for (const s of snow) {
+                        s.y += (s.spd * dpr * dt) / h; s.x += (Math.sin(wTime + s.ph) * 24 * dpr * dt) / w;
+                        if (s.y > 1.04) { s.y = -0.04; s.x = Math.random(); }
+                        wCtx.fillStyle = 'rgba(248,252,255,0.85)';
+                        wCtx.beginPath(); wCtx.arc(s.x * w, s.y * h, s.r * dpr, 0, 6.28); wCtx.fill();
+                    }
+                }
+            }
+
+            // BGM (reuses ./audio/bgm/*.mp3!)
+            let bgmEl = null, bgmKey = null, manual = false, combo = '', bgmVol = 0, unlocked = false;
+            function resolveCombo() {
+                const time = getIsNight() ? 'night' : 'day';
+                const w = state.weather === 'thunder' ? 'storm' : state.weather === 'overcast' ? 'cloudy' : state.weather;
+                return `${w}_${time}`;
+            }
+            function pickTrack(c, ex) {
+                const pool = COMBO_POOLS[c] || BGM_TRACKS;
+                const cand = pool.length > 1 && ex ? pool.filter((k) => k !== ex) : pool;
+                return cand[Math.floor(Math.random() * cand.length)] || pool[0];
+            }
+            function startTrack(key) {
+                if (bgmEl) { try { bgmEl.pause(); bgmEl.src = ''; } catch (_) {} }
+                bgmKey = key; bgmVol = 0.02;
+                const el = new Audio(`./audio/bgm/bgm_${key}.mp3`);
+                el.preload = 'auto'; el.volume = bgmVol;
+                el.addEventListener('ended', () => { if (bgmEl === el) { manual = false; startTrack(pickTrack(combo || 'clear_day', bgmKey)); } }, { once: true });
+                bgmEl = el; el.play().catch(() => {});
+                updateBgmUi();
+            }
+            function unlockAudio() {
+                unlocked = true;
+                if (state.bgmEnabled && !sfx.isMuted()) {
+                    combo = resolveCombo();
+                    if (!bgmEl) startTrack(pickTrack(combo, null));
+                    else if (bgmEl.paused) bgmEl.play().catch(() => {});
+                }
+            }
+            function updateAudio() {
+                const eff = (!sfx.isMuted() && state.bgmEnabled) ? state.bgmVolume : 0;
+                const nextC = resolveCombo();
+                const target = eff > 0.001 ? Math.min(0.42, eff * 0.38) : 0;
+                if (unlocked && eff > 0.001) {
+                    const pool = COMBO_POOLS[nextC] || BGM_TRACKS;
+                    if (!bgmEl || (!manual && nextC !== combo && (!bgmKey || !pool.includes(bgmKey)))) { combo = nextC; startTrack(pickTrack(nextC, bgmKey)); }
+                    else { combo = nextC; if (bgmEl.paused) bgmEl.play().catch(() => {}); }
+                } else if (bgmEl && !bgmEl.paused && target === 0 && bgmVol < 0.005) bgmEl.pause();
+                if (bgmEl) { bgmVol += (target - bgmVol) * 0.08; bgmEl.volume = Math.max(0, Math.min(1, bgmVol)); }
+            }
+
+            function updateBadge() {
+                const tp = TIME_PRESETS.find((p) => p.id === state.light) || TIME_PRESETS[2];
+                const wp = WEATHER_PRESETS.find((w) => w.id === state.weather) || WEATHER_PRESETS[0];
+                btnEnvEl.textContent = `${state.weather !== 'clear' ? wp.icon : tp.icon}${state.bgmEnabled ? '♪' : ''} 환경 ▾`;
+            }
+            function updateBgmUi() {
+                const n = document.getElementById('bgmTrackName'), b = document.getElementById('btnBgmToggle');
+                if (n) n.textContent = `🎵 ${bgmKey ? (BGM_LABELS[bgmKey] || bgmKey) : '클릭 시 자동 재생'}`;
+                if (b) b.textContent = state.bgmEnabled ? '⏸' : '▶';
+            }
+            function renderMenu() {
+                envMenuEl.innerHTML = '';
+                const curG = GRAPHICS_PRESETS.find((g) => g.id === state.graphics) || GRAPHICS_PRESETS[0];
+                envMenuEl.insertAdjacentHTML('beforeend', `<div class="env-sec-title"><span>🖥️ 그래픽 품질</span><span style="color:#93c5fd;">${curG.ko}</span></div>`);
+                const gg = document.createElement('div'); gg.className = 'env-grid-3';
+                GRAPHICS_PRESETS.forEach((g) => {
+                    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'env-chip' + (state.graphics === g.id ? ' active' : '');
+                    btn.textContent = `${g.icon} ${g.ko}`;
+                    btn.onclick = () => { state.graphics = g.id; savePrefs(); applyGraphicsQuality(); showCamToast(`${g.icon} 그래픽: ${g.ko}`); renderMenu(); };
+                    gg.appendChild(btn);
+                });
+                envMenuEl.appendChild(gg);
+
+                envMenuEl.insertAdjacentHTML('beforeend', `<div class="env-sec-title"><span>🕒 시간대 (T)</span><span>${TIME_PRESETS.find((p) => p.id === state.light)?.ko || ''}</span></div>`);
+                const tg = document.createElement('div'); tg.className = 'env-grid';
+                TIME_PRESETS.forEach((p) => {
+                    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'env-chip' + (state.light === p.id ? ' active' : '');
+                    btn.textContent = `${p.icon} ${p.ko}`;
+                    btn.onclick = () => { state.light = p.id; manual = false; savePrefs(); applyAtmosphere(); updateBadge(); renderMenu(); };
+                    tg.appendChild(btn);
+                });
+                envMenuEl.appendChild(tg);
+
+                envMenuEl.insertAdjacentHTML('beforeend', `<div class="env-sec-title"><span>🌦️ 날씨 (R)</span><span>${WEATHER_PRESETS.find((w) => w.id === state.weather)?.ko || ''}</span></div>`);
+                const wg = document.createElement('div'); wg.className = 'env-grid-3';
+                WEATHER_PRESETS.forEach((w) => {
+                    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'env-chip' + (state.weather === w.id ? ' active' : '');
+                    btn.textContent = `${w.icon} ${w.ko}`;
+                    btn.onclick = () => { state.weather = w.id; manual = false; savePrefs(); applyAtmosphere(); updateBadge(); renderMenu(); };
+                    wg.appendChild(btn);
+                });
+                envMenuEl.appendChild(wg);
+
+                envMenuEl.insertAdjacentHTML('beforeend', `<div class="env-sec-title"><span>🎵 배경음악 (M)</span><span style="color:#94a3b8;">14곡 큐레이션</span></div>`);
+                const bar = document.createElement('div'); bar.className = 'bgm-bar';
+                bar.innerHTML = `<div class="bgm-info"><div id="bgmTrackName" class="bgm-track-name"></div><div class="bgm-track-sub">시간·날씨 자동 선곡</div></div><button type="button" class="bgm-ctrl-btn" id="btnBgmPrev">⏮</button><button type="button" class="bgm-ctrl-btn" id="btnBgmToggle">⏸</button><button type="button" class="bgm-ctrl-btn" id="btnBgmNext">⏭</button>`;
+                envMenuEl.appendChild(bar);
+                bar.querySelector('#btnBgmPrev').onclick = () => { unlockAudio(); stepTrack(-1); };
+                bar.querySelector('#btnBgmToggle').onclick = () => { unlockAudio(); toggleBgm(); };
+                bar.querySelector('#btnBgmNext').onclick = () => { unlockAudio(); stepTrack(1); };
+                const vr = document.createElement('div'); vr.className = 'bgm-vol-row';
+                const pct = Math.round(state.bgmVolume * 100);
+                vr.innerHTML = `<label>음악 볼륨</label><input id="rngBgmVol" type="range" min="0" max="100" value="${pct}" /><span id="valBgmVol">${pct}%</span>`;
+                envMenuEl.appendChild(vr);
+                vr.querySelector('#rngBgmVol').oninput = (e) => { state.bgmVolume = e.target.value / 100; vr.querySelector('#valBgmVol').textContent = `${e.target.value}%`; savePrefs(); };
+                updateBgmUi();
+            }
+            function stepTrack(d) {
+                state.bgmEnabled = true; manual = true;
+                const i = bgmKey ? BGM_TRACKS.indexOf(bgmKey) : -1;
+                startTrack(BGM_TRACKS[i < 0 ? 0 : (i + d + BGM_TRACKS.length) % BGM_TRACKS.length]);
+                savePrefs(); updateBadge();
+            }
+            function toggleBgm() { state.bgmEnabled = !state.bgmEnabled; savePrefs(); if (state.bgmEnabled) unlockAudio(); updateBgmUi(); updateBadge(); }
+            function cycleLight() { const i = TIME_PRESETS.findIndex((p) => p.id === state.light); const n = TIME_PRESETS[(i + 1) % TIME_PRESETS.length]; state.light = n.id; savePrefs(); applyAtmosphere(); updateBadge(); showCamToast(`${n.icon} 시간대: ${n.ko}`); }
+            function cycleWeather() { const i = WEATHER_PRESETS.findIndex((w) => w.id === state.weather); const n = WEATHER_PRESETS[(i + 1) % WEATHER_PRESETS.length]; state.weather = n.id; savePrefs(); applyAtmosphere(); updateBadge(); showCamToast(`${n.icon} 날씨: ${n.ko}`); }
+            function toggleMenu() {
+                const open = envMenuEl.style.display === 'block';
+                closeAllPopups();
+                if (!open) { renderMenu(); envMenuEl.style.display = 'block'; }
+            }
+
+            updateBadge(); applyAtmosphere();
+            let lt = performance.now();
+            (function loop(now) { const dt = Math.min((now - lt) / 1000, 0.08); lt = now; drawWeather(dt); updateAudio(); requestAnimationFrame(loop); })(performance.now());
+            return { toggleMenu, cycleLight, cycleWeather, toggleBgm, unlockAudio, onViewerReady: () => { applyGraphicsQuality(); applyAtmosphere(); } };
+        })();
+        function toggleEnvMenu() { envSystem.toggleMenu(); }
+
+        // =========================================================================
+        // Minimap (OSM Tiles + Hide Toggle 'N')
+        // =========================================================================
+        const minimap = (() => {
+            const KEY = 'world_minimap_hidden_v1';
+            const wrap = document.getElementById('minimapWrap'), canvas = document.getElementById('minimapCanvas');
+            const btnT = document.getElementById('btnMinimapToggle'), btnH = document.getElementById('btnHudMinimap');
+            const ctx = canvas ? canvas.getContext('2d') : null;
+            const tiles = new Map();
+            let zoom = 15, collapsed = false, hidden = false, lastDraw = 0;
+            try { hidden = localStorage.getItem(KEY) === '1'; } catch (_) {}
+            function syncVis() {
+                if (wrap) wrap.style.display = hidden ? 'none' : '';
+                if (btnH) { btnH.textContent = hidden ? '🗺️ 숨김' : '🗺️ 미니맵'; btnH.style.opacity = hidden ? '0.7' : '1'; }
+            }
+            syncVis();
+            function lonLatToTile(lon, lat, z) {
+                const n = Math.pow(2, z), lr = lat * Math.PI / 180;
+                return { x: ((lon + 180) / 360) * n, y: (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n };
+            }
+            function getTile(z, tx, ty) {
+                const k = `${z}/${tx}/${ty}`;
+                let img = tiles.get(k);
+                if (!img) {
+                    if (tiles.size > 200) tiles.delete(tiles.keys().next().value);
+                    img = new Image(); img.crossOrigin = 'anonymous'; img.loaded = false; img.onload = () => { img.loaded = true; };
+                    img.src = `https://tile.openstreetmap.org/${z}/${tx}/${ty}.png`;
+                    tiles.set(k, img);
+                }
+                return img;
+            }
+            function draw(now, lon, lat, heading, mode) {
+                if (!ctx || hidden || collapsed || now - lastDraw < 60) return;
+                lastDraw = now;
+                const w = canvas.width, h = canvas.height;
+                ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+                const { x: fx, y: fy } = lonLatToTile(lon, lat, zoom);
+                const cx = Math.floor(fx), cy = Math.floor(fy), ox = (fx - cx) * 256, oy = (fy - cy) * 256, mx = Math.pow(2, zoom);
+                for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+                    const tx = (cx + dx + mx) % mx, ty = cy + dy;
+                    if (ty < 0 || ty >= mx) continue;
+                    const img = getTile(zoom, tx, ty);
+                    if (img.loaded && img.naturalWidth > 0) ctx.drawImage(img, Math.round(w / 2 - ox + dx * 256), Math.round(h / 2 - oy + dy * 256), 256, 256);
+                }
+                ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(heading);
+                ctx.fillStyle = mode === 'walk' ? '#22c55e' : (mode === 'plane' ? '#0ea5e9' : '#3b82f6');
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(10, 10); ctx.lineTo(0, 5); ctx.lineTo(-10, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.restore();
+            }
+            return {
+                draw,
+                setZoom: (d) => { zoom = Math.max(11, Math.min(17, zoom + d)); lastDraw = 0; },
+                toggle: () => { collapsed = !collapsed; wrap.classList.toggle('collapsed', collapsed); btnT.textContent = collapsed ? '🗺️' : '▾'; lastDraw = 0; },
+                toggleVisibility: () => { hidden = !hidden; try { localStorage.setItem(KEY, hidden ? '1' : '0'); } catch (_) {} syncVis(); showCamToast(hidden ? '🗺️ 미니맵 숨김 (N)' : '🗺️ 미니맵 표시'); },
+            };
+        })();
+        function minimapZoom(d) { minimap.setZoom(d); }
+        function toggleMinimap() { minimap.toggle(); }
+        function toggleMinimapVisibility() { minimap.toggleVisibility(); }
+
+        // =========================================================================
+        // World Autonomous Tour Courses (8 Global Scenic Courses) + Custom Route
+        // =========================================================================
+        const TOUR_COURSES = [
+            { id: 'tokyo_odaiba', name: '🇯🇵 도쿄 오다이바 → 도쿄타워', subtitle: '일본 · PLATEAU 실사 3D · 48 km/h', speedKmh: 48, legOut: '오다이바→레인보우브릿지→도쿄타워', legBack: '도쿄타워→레인보우브릿지→오다이바', waypoints: [[139.7753, 35.6272], [139.7632, 35.6366], [139.7454, 35.6586]] },
+            { id: 'tokyo_shibuya', name: '🇯🇵 도쿄 시부야 → 신주쿠', subtitle: '일본 · PLATEAU 실사 3D · 38 km/h', speedKmh: 38, legOut: '시부야→오모테산도→신주쿠', legBack: '신주쿠→오모테산도→시부야', waypoints: [[139.7005, 35.6595], [139.7089, 35.6652], [139.6968, 35.6895]] },
+            { id: 'swiss_alps', name: '🇨🇭 스위스 인터라켄 → 라우터브루넨', subtitle: '스위스 · swisstopo 3D 알프스 · 48 km/h', speedKmh: 48, legOut: '인터라켄→알프스 계곡→라우터브루넨', legBack: '라우터브루넨→인터라켄', waypoints: [[7.8632, 46.6863], [7.8965, 46.6435], [7.9091, 46.5935]] },
+            { id: 'swiss_zurich', name: '🇨🇭 스위스 취리히 호반 드라이브', subtitle: '스위스 · swisstopo 3D · 42 km/h', speedKmh: 42, legOut: '취리히 호수→구시가지→중앙역', legBack: '중앙역→취리히 호수', waypoints: [[8.5558, 47.3490], [8.5450, 47.3663], [8.5402, 47.3779]] },
+            { id: 'sf_gg', name: '🇺🇸 샌프란시스코 금문교 → 해안', subtitle: '미국 · 골든게이트 브릿지 · 56 km/h', speedKmh: 56, legOut: '마린헤드랜드→금문교→피셔맨즈워프', legBack: '피셔맨즈워프→금문교→마린', waypoints: [[-122.4810, 37.8324], [-122.4783, 37.8199], [-122.4480, 37.8050], [-122.4177, 37.8080]] },
+            { id: 'nyc_midtown', name: '🇺🇸 뉴욕 브루클린 브릿지 → 타임스퀘어', subtitle: '미국 · 맨해튼 도심 · 42 km/h', speedKmh: 42, legOut: '브루클린→브릿지→타임스퀘어', legBack: '타임스퀘어→브루클린 브릿지', waypoints: [[-73.9903, 40.7010], [-73.9969, 40.7061], [-73.9885, 40.7420], [-73.9855, 40.7580]] },
+            { id: 'paris_champs', name: '🇫🇷 파리 개선문 → 샹젤리제 → 에펠탑', subtitle: '프랑스 · 파리 핵심 명소 · 38 km/h', speedKmh: 38, legOut: '개선문→샹젤리제→에펠탑', legBack: '에펠탑→샹젤리제→개선문', waypoints: [[2.2950, 48.8738], [2.3125, 48.8676], [2.2945, 48.8584]] },
+            { id: 'hawaii_coast', name: '🇺🇸 하와이 와이키키 → 다이아몬드헤드', subtitle: '미국 · 오아후 해안도로 · 44 km/h', speedKmh: 44, legOut: '와이키키→다이아몬드헤드→카할라', legBack: '카할라→다이아몬드헤드→와이키키', waypoints: [[-157.8330, 21.2810], [-157.8165, 21.2570], [-157.7860, 21.2660]] },
+        ];
+
+        const bugakTour = (() => {
+            let active = false, loading = false, loop = true, currentCourse = TOUR_COURSES[0];
+            let points = null, cumDist = null, totalDistM = 0, avgSegM = 7, segIdx = 0, dir = 1;
+            const SPEED_MULTS = [1, 2, 4]; let speedMultIdx = 0;
+
+            const btnTour = document.getElementById('btnTour'), btnSwitch = document.getElementById('btnTourSwitch');
+            const btnSpeed = document.getElementById('btnTourSpeed'), btnLoop = document.getElementById('btnTourLoop');
+            const btnShare = document.getElementById('btnTourShare'), tourMenuEl = document.getElementById('tourMenu');
+
+            function distMeters(a, b) {
+                const cos = Math.cos(((a[1] + b[1]) * 0.5) * Math.PI / 180);
+                return Math.hypot((b[0] - a[0]) * 111320 * cos, (b[1] - a[1]) * 111320);
+            }
+            function bearingRad(a, b) {
+                const cos = Math.cos(((a[1] + b[1]) * 0.5) * Math.PI / 180);
+                return Math.atan2((b[0] - a[0]) * 111320 * cos, (b[1] - a[1]) * 111320);
+            }
+            function wrapAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+            function catmullRom(p0, p1, p2, p3, t) { const t2 = t * t, t3 = t2 * t; return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3); }
+            function densifySpline(raw) {
+                if (!raw || raw.length < 2) return raw || [];
+                let tot = 0; for (let i = 1; i < raw.length; i++) tot += distMeters(raw[i - 1], raw[i]);
+                const sp = tot <= 10000 ? 7 : tot <= 40000 ? 14 : tot <= 150000 ? 28 : Math.max(45, Math.ceil(tot / 5500));
+                const minGap = Math.max(1.5, sp * 0.35);
+                const clean = [raw[0]];
+                for (let i = 1; i < raw.length - 1; i++) if (distMeters(clean[clean.length - 1], raw[i]) >= minGap) clean.push(raw[i]);
+                clean.push(raw[raw.length - 1]);
+                const out = [clean[0]];
+                for (let i = 0; i < clean.length - 1; i++) {
+                    const p0 = clean[Math.max(0, i - 1)], p1 = clean[i], p2 = clean[i + 1], p3 = clean[Math.min(clean.length - 1, i + 2)];
+                    const steps = Math.max(1, Math.min(24, Math.round(distMeters(p1, p2) / sp)));
+                    for (let s = 1; s <= steps; s++) { const t = s / steps; out.push([catmullRom(p0[0], p1[0], p2[0], p3[0], t), catmullRom(p0[1], p1[1], p2[1], p3[1], t)]); }
+                }
+                return out;
+            }
+            function formatRem(m) { return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(m))} m`; }
+            function findNearestPreset(lon, lat) {
+                let best = TOUR_COURSES[0], bd = Infinity;
+                TOUR_COURSES.forEach((c) => { const d = distMeters([lon, lat], c.waypoints[0]); if (d < bd) { bd = d; best = c; } });
+                return { course: best, distM: bd };
+            }
+
+            function renderMenu() {
+                tourMenuEl.innerHTML = `<div class="tour-menu-title"><span>🚘 해외 대표 자율주행 코스 (${TOUR_COURSES.length})</span><span style="color:#94a3b8;font-weight:500;">클릭 시 즉시 출발</span></div>`;
+                const grid = document.createElement('div'); grid.className = 'tour-grid';
+                TOUR_COURSES.forEach((c) => {
+                    const b = document.createElement('button'); b.type = 'button';
+                    b.className = 'tour-card' + (active && currentCourse.id === c.id ? ' active' : '');
+                    b.innerHTML = `<span class="tour-card-name">${c.name}</span><span class="tour-card-sub">${c.subtitle}</span>`;
+                    b.onclick = () => { closeAllPopups(); startCourse(c.id); };
+                    grid.appendChild(b);
+                });
+                tourMenuEl.appendChild(grid);
+            }
+            function syncUi() {
+                btnTour.textContent = loading ? '⏳ 경로 로딩' : (active ? '⏹ 구경 중지' : '🚘 구경하기 ▾');
+                btnTour.style.background = active ? 'rgba(239,68,68,.60)' : 'rgba(16,185,129,.28)';
+                btnSwitch.style.display = active ? '' : 'none';
+                btnSpeed.style.display = active ? '' : 'none';
+                btnSpeed.textContent = `⏩ ${SPEED_MULTS[speedMultIdx]}x`;
+                btnLoop.style.display = active ? '' : 'none';
+                btnLoop.textContent = loop ? '🔁 왕복 ON' : '🔁 왕복 OFF';
+                btnShare.style.display = (active && currentCourse && currentCourse.isCustom) ? '' : 'none';
+            }
+
+            function launch(course, route) {
+                points = route;
+                cumDist = new Float64Array(route.length);
+                let acc = 0; for (let i = 1; i < route.length; i++) { acc += distMeters(route[i - 1], route[i]); cumDist[i] = acc; }
+                totalDistM = acc; avgSegM = Math.max(2, acc / Math.max(1, route.length - 1));
+                initCarEntity();
+                if (car.mode !== 'car') setMode('car');
+                dir = 1; segIdx = 0;
+                const p0 = route[0], p1 = route[Math.min(2, route.length - 1)];
+                currentPlace = { name: course.name, lon: p0[0], lat: p0[1] };
+                panelTitle.textContent = course.name;
+                M_PER_DEG_LON = 111320 * Math.cos(p0[1] * Math.PI / 180);
+                car.lon = p0[0]; car.lat = p0[1]; car.heading = bearingRad(p0, p1);
+                car.camYawOffset = 0; car.speed = 8; car.roll = 0; car.pitch = 0;
+                smoothCamAlt = null; cineCam.reset();
+                global3D.syncRegion(p0[0], p0[1]);
+                car.h = sampleGround(car.lon, car.lat);
+                active = true; syncUi();
+            }
+
+            async function fetchOsrm(waypoints) {
+                const coordStr = waypoints.map((p) => `${p[0]},${p[1]}`).join(';');
+                const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 9500);
+                const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (!res.ok) throw new Error('OSRM ' + res.status);
+                const d = await res.json();
+                const r0 = d && d.routes && d.routes[0];
+                if (!r0 || !r0.geometry || !r0.geometry.coordinates || r0.geometry.coordinates.length < 2) throw new Error('NO_ROUTE');
+                return r0;
+            }
+
+            async function startCourse(id) {
+                if (!viewer || loading) return;
+                const c = TOUR_COURSES.find((x) => x.id === id) || TOUR_COURSES[0];
+                currentCourse = c; active = false; loading = true; syncUi();
+                statusEl.textContent = `🚘 ${c.name} 경로 로딩 중...`;
+                try {
+                    const r0 = await fetchOsrm(c.waypoints);
+                    loading = false;
+                    launch(c, densifySpline(r0.geometry.coordinates));
+                } catch (_) {
+                    loading = false; syncUi();
+                    statusEl.textContent = `⚠️ ${c.name} 경로를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.`;
+                }
+            }
+
+            async function startCustomCourse(from, to) {
+                if (!viewer || loading) return { ok: false, error: '지도가 준비 중입니다.' };
+                if (distMeters([from.lon, from.lat], [to.lon, to.lat]) < 30) return { ok: false, error: '출발지와 목적지가 너무 가깝습니다.' };
+                active = false; loading = true; syncUi();
+                statusEl.textContent = `🧭 ${from.name} → ${to.name} 경로 계산 중...`;
+                try {
+                    const r0 = await fetchOsrm([[from.lon, from.lat], [to.lon, to.lat]]);
+                    const dense = densifySpline(r0.geometry.coordinates);
+                    const avgKmh = r0.duration > 0 ? (r0.distance / r0.duration) * 3.6 : 55;
+                    const c = {
+                        id: `custom_${Date.now()}`, isCustom: true, from, to,
+                        name: `${from.name} → ${to.name}`, speedKmh: Math.round(Math.max(42, Math.min(92, avgKmh * 1.15))),
+                        legOut: `${from.name} → ${to.name}`, legBack: `${to.name} → ${from.name}`,
+                    };
+                    currentCourse = c; loading = false; launch(c, dense);
+                    return { ok: true, distanceM: r0.distance, durationS: r0.duration };
+                } catch (e) {
+                    loading = false; syncUi();
+                    const near = findNearestPreset(from.lon, from.lat);
+                    return { ok: false, error: '도로 경로를 찾을 수 없습니다. (바다·섬·미연결 구간일 수 있습니다.)', nearest: near };
+                }
+            }
+
+            function stop(reason = 'user') {
+                if (!active && !loading) return;
+                active = false; loading = false; syncUi();
+                if (reason === 'arrived') { car.speed = 0; statusEl.textContent = `🏁 ${currentCourse.name} 구경 완료!`; }
+            }
+
+            function step(dt) {
+                if (!active || !points || points.length < 3) return false;
+                if (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] || keys['ArrowUp'] || keys['ArrowDown'] || keys['ArrowLeft'] || keys['ArrowRight'] || keys['Space'] || touchAccel || touchBrake || Math.abs(touchSteer) > 0.08) {
+                    stop('manual'); return false;
+                }
+                const last = points.length - 1, end = dir > 0 ? last : 0, remSteps = Math.abs(end - segIdx);
+                const mult = SPEED_MULTS[speedMultIdx];
+                const baseCruise = ((currentCourse.speedKmh || 42) / 3.6) * mult;
+                const lookSteps = Math.max(2, Math.min(10, Math.round(Math.max(14, Math.min(95, baseCruise * 0.65)) / avgSegM)));
+                const lookPt = points[Math.max(0, Math.min(last, segIdx + dir * lookSteps))];
+                const err = wrapAngle(bearingRad([car.lon, car.lat], lookPt) - car.heading);
+                car.heading += err * Math.min(1, dt * (4.8 + (mult - 1) * 1.1));
+                car.roll += (Math.max(-0.06, Math.min(0.06, -err * 0.14)) - car.roll) * Math.min(1, dt * 6);
+                let targetSpd = baseCruise * Math.max(0.58, 1 - Math.abs(err) * 0.45);
+                if (remSteps < 12) targetSpd = Math.max(3, targetSpd * (remSteps / 12));
+                car.speed += (targetSpd - car.speed) * Math.min(1, dt * 3);
+
+                let rem = Math.max(0, car.speed * dt), guard = 0;
+                while (rem > 0 && guard++ < 64) {
+                    const nxt = Math.max(0, Math.min(last, segIdx + dir));
+                    const d = distMeters([car.lon, car.lat], points[nxt]);
+                    if (d <= rem) {
+                        car.lon = points[nxt][0]; car.lat = points[nxt][1]; rem -= d; segIdx = nxt;
+                        if (segIdx === end) { if (loop) { dir = -dir; car.speed = Math.min(car.speed, 4); } else { stop('arrived'); } break; }
+                    } else {
+                        const f = rem / Math.max(0.001, d);
+                        car.lon += (points[nxt][0] - car.lon) * f; car.lat += (points[nxt][1] - car.lat) * f; rem = 0;
+                    }
+                }
+                M_PER_DEG_LON = 111320 * Math.cos(car.lat * Math.PI / 180);
+                sfx.update('car', Math.abs(car.speed), { accelOn: car.speed > 2.5 });
+                return true;
+            }
+
+            function getStatusText() {
+                if (!points || points.length < 2) return '';
+                const curD = cumDist ? (cumDist[segIdx] || 0) : 0;
+                const trav = dir > 0 ? curD : (totalDistM - curD);
+                const remM = Math.max(0, totalDistM - trav);
+                const pct = totalDistM > 0 ? Math.min(100, Math.round((trav / totalDistM) * 100)) : 0;
+                const mult = SPEED_MULTS[speedMultIdx];
+                const leg = dir > 0 ? currentCourse.legOut : currentCourse.legBack;
+                const cine = isCurrentCinematic() ? ' · 🎬 시네마틱' : '';
+                return `${currentCourse.isCustom ? '🧭' : '🚘'} ${leg} · ${(Math.abs(car.speed * 3.6)).toFixed(1)} km/h${mult > 1 ? ` (${mult}x)` : ''} · ${pct}% · 남은 ${formatRem(remM)}${cine}`;
+            }
+
+            renderMenu();
+            return {
+                startCourse, startCustomCourse, stop, step, getStatusText,
+                onButtonClick: () => { if (active) stop('user'); else { const o = tourMenuEl.style.display === 'block'; closeAllPopups(); if (!o) { renderMenu(); tourMenuEl.style.display = 'block'; } } },
+                toggleMenu: () => { const o = tourMenuEl.style.display === 'block'; closeAllPopups(); if (!o) { renderMenu(); tourMenuEl.style.display = 'block'; } },
+                toggleLoop: () => { loop = !loop; syncUi(); },
+                cycleSpeed: () => { speedMultIdx = (speedMultIdx + 1) % SPEED_MULTS.length; syncUi(); showCamToast(`⏩ 배속: ${SPEED_MULTS[speedMultIdx]}x`); },
+                isActive: () => active,
+                getCurrentCourse: () => currentCourse,
+            };
+        })();
+        function onTourBtnClick() { bugakTour.onButtonClick(); }
+        function toggleTourMenu() { bugakTour.toggleMenu(); }
+        function toggleBugakLoop() { bugakTour.toggleLoop(); }
+        function cycleTourSpeed() { bugakTour.cycleSpeed(); }
+
+        const customRoute = (() => {
+            const menuEl = document.getElementById('routeMenu');
+            const fIn = document.getElementById('routeFromInput'), tIn = document.getElementById('routeToInput');
+            const fRes = document.getElementById('routeFromResults'), tRes = document.getElementById('routeToResults');
+            const fMeta = document.getElementById('routeFromMeta'), tMeta = document.getElementById('routeToMeta');
+            const fb = document.getElementById('routeFeedback'), btnGo = document.getElementById('btnRouteGo'), btnCopy = document.getElementById('btnRouteCopyLink');
+            let fPt = null, tPt = null, shareUrl = '';
+
+            function upd() {
+                fIn.classList.toggle('picked', !!fPt); tIn.classList.toggle('picked', !!tPt);
+                fMeta.textContent = fPt ? `✓ ${fPt.lat.toFixed(4)}, ${fPt.lon.toFixed(4)}` : '';
+                tMeta.textContent = tPt ? `✓ ${tPt.lat.toFixed(4)}, ${tPt.lon.toFixed(4)}` : '';
+                btnCopy.style.display = (fPt && tPt) ? '' : 'none';
+            }
+            function buildUrl(f, t) {
+                const sp = new URLSearchParams({ from: `${f.lon.toFixed(5)},${f.lat.toFixed(5)}`, to: `${t.lon.toFixed(5)},${t.lat.toFixed(5)}`, fn: f.name, tn: t.name });
+                return `${location.origin}${location.pathname}?${sp.toString()}`;
+            }
+            function pick(w, it) {
+                const pt = { name: it.title || it.name, lon: it.lon, lat: it.lat };
+                if (w === 'from') { fPt = pt; fIn.value = pt.name; fRes.style.display = 'none'; }
+                else { tPt = pt; tIn.value = pt.name; tRes.style.display = 'none'; }
+                if (fPt && tPt) shareUrl = buildUrl(fPt, tPt);
+                upd();
+            }
+            async function searchField(w) {
+                const inp = w === 'from' ? fIn : tIn, resEl = w === 'from' ? fRes : tRes, other = w === 'from' ? tRes : fRes;
+                other.style.display = 'none';
+                const q = inp.value.trim(); if (!q) { resEl.style.display = 'none'; return; }
+                resEl.innerHTML = '<div class="search-msg">검색 중...</div>'; resEl.style.display = 'block';
+                const items = await searchGlobalPlaces(q);
+                if (!items.length) { resEl.innerHTML = '<div class="search-msg">결과가 없습니다.</div>'; return; }
+                resEl.innerHTML = '';
+                items.forEach((it) => {
+                    const row = document.createElement('div'); row.className = 'search-item';
+                    row.innerHTML = `<div class="search-item-title">${it.title}</div><div class="search-item-addr">${it.addr || ''}</div>`;
+                    row.onclick = () => pick(w, it);
+                    resEl.appendChild(row);
+                });
+            }
+            async function run(f, t, closeOk = true) {
+                fPt = f; tPt = t; fIn.value = f.name; tIn.value = t.name; upd();
+                btnGo.disabled = true; btnGo.textContent = '⏳ 경로 계산 중...';
+                const res = await bugakTour.startCustomCourse(f, t);
+                btnGo.disabled = false; btnGo.textContent = '🚘 경로 만들고 구경하기';
+                if (res && res.ok) {
+                    shareUrl = buildUrl(f, t);
+                    try { history.replaceState(null, '', shareUrl); } catch (_) {}
+                    const mins = Math.max(1, Math.round(res.durationS / 60));
+                    fb.className = 'route-feedback ok'; fb.style.display = 'block';
+                    fb.innerHTML = `✅ 총 <b>${(res.distanceM / 1000).toFixed(1)} km</b> · 약 ${mins < 60 ? `${mins}분` : `${Math.floor(mins / 60)}시간 ${mins % 60}분`}`;
+                    if (closeOk) setTimeout(() => { menuEl.style.display = 'none'; }, 700);
+                } else {
+                    const near = res && res.nearest && res.nearest.course;
+                    fb.className = 'route-feedback err'; fb.style.display = 'block';
+                    fb.innerHTML = `<div>⚠️ ${(res && res.error) || '경로 조회 실패'}</div>` + (near ? `<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;"><span style="color:#fde68a;">가까운 추천: <b>${near.name}</b></span><button type="button" id="btnNearWGo" style="padding:3px 8px;font-size:10.5px;background:rgba(16,185,129,.4);">바로 출발</button></div>` : '');
+                    const b = document.getElementById('btnNearWGo'); if (b && near) b.onclick = () => { menuEl.style.display = 'none'; bugakTour.startCourse(near.id); };
+                }
+            }
+            fIn.addEventListener('input', () => { fPt = null; upd(); });
+            tIn.addEventListener('input', () => { tPt = null; upd(); });
+            fIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchField('from'); } e.stopPropagation(); });
+            tIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchField('to'); } e.stopPropagation(); });
+
+            return {
+                toggleMenu: () => { const o = menuEl.style.display === 'block'; closeAllPopups(); if (!o) menuEl.style.display = 'block'; },
+                searchField,
+                fillFromCurrent: () => pick('from', { name: `현재 위치 (${currentPlace.name})`, lon: car.lon, lat: car.lat }),
+                swapEndpoints: () => { const tmp = fPt; fPt = tPt; tPt = tmp; const tv = fIn.value; fIn.value = tIn.value; tIn.value = tv; if (fPt && tPt) shareUrl = buildUrl(fPt, tPt); upd(); },
+                startFromUi: async () => {
+                    if (!fPt && fIn.value.trim()) { const h = await searchGlobalPlaces(fIn.value); if (h[0]) pick('from', h[0]); }
+                    if (!tPt && tIn.value.trim()) { const h = await searchGlobalPlaces(tIn.value); if (h[0]) pick('to', h[0]); }
+                    if (!fPt || !tPt) { fb.className = 'route-feedback err'; fb.style.display = 'block'; fb.textContent = '출발지와 목적지를 모두 선택해 주세요.'; return; }
+                    run(fPt, tPt, true);
+                },
+                copyLink: async () => {
+                    const c = bugakTour.getCurrentCourse();
+                    const u = (c && c.isCustom) ? buildUrl(c.from, c.to) : shareUrl;
+                    if (!u) return;
+                    try { await navigator.clipboard.writeText(u); } catch (_) {}
+                    showCamToast('🔗 해외 코스 공유 링크 복사 완료!');
+                },
+                tryAutoStart: () => {
+                    const sp = new URLSearchParams(location.search);
+                    const fp = (sp.get('from') || '').split(',').map(Number), tp = (sp.get('to') || '').split(',').map(Number);
+                    if (fp.length === 2 && tp.length === 2 && fp.every(isFinite) && tp.every(isFinite)) {
+                        run({ name: sp.get('fn') || '출발지', lon: fp[0], lat: fp[1] }, { name: sp.get('tn') || '목적지', lon: tp[0], lat: tp[1] }, true);
+                        return true;
+                    }
+                    return false;
+                },
+            };
+        })();
+        function toggleCustomRouteMenu() { customRoute.toggleMenu(); }
+        function searchRouteField(w) { customRoute.searchField(w); }
+        function fillRouteFromCurrent() { customRoute.fillFromCurrent(); }
+        function swapRouteEndpoints() { customRoute.swapEndpoints(); }
+        function startCustomRouteFromUi() { customRoute.startFromUi(); }
+        function copyCustomRouteLink() { customRoute.copyLink(); }
+
+        // =========================================================================
+        // Main Loop & CesiumJS Initialization (No Ion Token Needed!)
+        // =========================================================================
+        let lastT = performance.now(), lastRegionSync = 0;
+        function tick(now) {
+            const dt = Math.min((now - lastT) / 1000, 0.08);
+            lastT = now;
+            if (viewer) {
+                const cam = viewer.camera;
+                if (car.mode === 'car') {
+                    const auto = bugakTour.step(dt);
+                    if (!auto) {
+                        const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+                        const acc = keys['KeyW'] || keys['ArrowUp'] || touchAccel;
+                        const brk = keys['KeyS'] || keys['ArrowDown'] || touchBrake;
+                        if (acc) car.speed = Math.min(boost ? 75 : 36, car.speed + (boost ? 52 : 28) * dt);
+                        else if (brk) car.speed = Math.max(-16, car.speed - 36 * dt);
+                        else car.speed *= Math.pow(0.45, dt);
+                        if (keys['Space']) car.speed *= Math.pow(0.02, dt);
+                        let steer = touchSteer + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+                        steer = Math.max(-1, Math.min(1, steer));
+                        car.heading += steer * 1.65 * Math.min(1, Math.abs(car.speed) / 3.2 + (Math.abs(steer) > 0.05 && Math.abs(car.speed) < 0.25 ? 0.25 : 0)) * dt * (car.speed < -0.2 ? -1 : 1);
+                        car.roll += (-steer * Math.min(1, Math.abs(car.speed) / 14) * 0.06 - car.roll) * Math.min(1, dt * 8);
+                        car.pitch += (((acc && car.speed >= 0) ? 0.022 : ((brk || keys['Space']) && car.speed > 2 ? -0.03 : 0)) - car.pitch) * Math.min(1, dt * 7);
+                        car.lon += (Math.sin(car.heading) * car.speed * dt) / M_PER_DEG_LON;
+                        car.lat += (Math.cos(car.heading) * car.speed * dt) / M_PER_DEG_LAT;
+                        sfx.update('car', Math.abs(car.speed), { accelOn: acc });
+                    }
+                    car.h += (sampleGround(car.lon, car.lat) - car.h) * Math.min(1, dt * 10);
+                    const preset = CAM_PRESETS[car.camMode];
+                    const ch = car.heading + car.camYawOffset;
+                    if (preset.cinematic) {
+                        cineCam.stepAndApply(dt, cam);
+                    } else if (preset.fpv) {
+                        cam.setView({
+                            destination: Cesium.Cartesian3.fromDegrees(car.lon + Math.sin(car.heading) * 0.3 / M_PER_DEG_LON, car.lat + Math.cos(car.heading) * 0.3 / M_PER_DEG_LAT, car.h + 1.55 * car.scale),
+                            orientation: { heading: ch, pitch: Cesium.Math.toRadians(-4), roll: 0 },
+                        });
+                    } else {
+                        const pr = Cesium.Math.toRadians(car.pitchDeg), hz = car.dist * Math.cos(pr), vt = Math.max(2.2, car.dist * Math.sin(-pr) + 1.6);
+                        const cLon = car.lon - Math.sin(ch) * hz / M_PER_DEG_LON, cLat = car.lat - Math.cos(ch) * hz / M_PER_DEG_LAT;
+                        const tAlt = Math.max(car.h + vt, sampleGlobeHeight(cLon, cLat) + 2.4);
+                        smoothCamAlt = smoothCamAlt === null ? tAlt : smoothCamAlt + (tAlt - smoothCamAlt) * Math.min(1, dt * 12);
+                        cam.setView({ destination: Cesium.Cartesian3.fromDegrees(cLon, cLat, smoothCamAlt), orientation: { heading: ch, pitch: pr, roll: 0 } });
+                    }
+                    statusEl.textContent = bugakTour.isActive() ? bugakTour.getStatusText() : `🚗 ${CAR_TYPES[car.typeIdx].name} · ${(Math.abs(car.speed * 3.6)).toFixed(1)} km/h · ${currentPlace.name}${preset.cinematic ? ' · 🎬 시네마틱' : ''}`;
+                } else if (car.mode === 'walk') {
+                    const run = keys['ShiftLeft'] || keys['ShiftRight'] || touchAccel;
+                    const fwd = Math.max(-1, Math.min(1, touchFwd + (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0)));
+                    const turn = Math.max(-1, Math.min(1, touchSteer + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0)));
+                    car.heading += turn * 1.9 * dt;
+                    const spd = run ? 7.5 : 2.6;
+                    car.lon += Math.sin(car.heading) * fwd * spd * dt / M_PER_DEG_LON;
+                    car.lat += Math.cos(car.heading) * fwd * spd * dt / M_PER_DEG_LAT;
+                    car.h += (sampleGround(car.lon, car.lat) - car.h) * Math.min(1, dt * 12);
+                    if (extraModels.walkGlb && extraModels.walkPrimitive) {
+                        extraModels.walkPrimitive.show = !car.walkFpv;
+                        setWalkAnimation(Math.abs(fwd) > 0.08 ? (run ? 'run' : 'walk') : 'idle');
+                        extraModels.walkPrimitive.modelMatrix = Cesium.Transforms.headingPitchRollToFixedFrame(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h), new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, 0, 0));
+                    }
+                    const ch = car.heading + car.camYawOffset;
+                    if (car.walkFpv) {
+                        cam.setView({ destination: Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h + 1.65), orientation: { heading: ch, pitch: Cesium.Math.toRadians(car.pitchDeg), roll: 0 } });
+                    } else {
+                        const pr = Cesium.Math.toRadians(car.pitchDeg), hz = car.dist * Math.cos(pr), vt = Math.max(1.2, car.dist * Math.sin(-pr) + 1.2);
+                        cam.setView({ destination: Cesium.Cartesian3.fromDegrees(car.lon - Math.sin(ch) * hz / M_PER_DEG_LON, car.lat - Math.cos(ch) * hz / M_PER_DEG_LAT, car.h + vt), orientation: { heading: ch, pitch: pr, roll: 0 } });
+                    }
+                    sfx.update('walk', 0);
+                    statusEl.textContent = `🚶 ${run ? '달리기' : '걷기'} · ${currentPlace.name}`;
+                } else if (car.mode === 'plane') {
+                    const boost = keys['ShiftLeft'] || keys['ShiftRight'];
+                    const fwd = Math.max(-1, Math.min(1, touchFwd + (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0)));
+                    const turn = Math.max(-1, Math.min(1, touchSteer + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0)));
+                    car.heading += turn * 1.45 * dt; car.roll += (-turn * 0.22 - car.roll) * Math.min(1, dt * 8);
+                    const spd = boost ? 140 : 58;
+                    car.lon += Math.sin(car.heading) * fwd * spd * dt / M_PER_DEG_LON;
+                    car.lat += Math.cos(car.heading) * fwd * spd * dt / M_PER_DEG_LAT;
+                    if (keys['KeyE'] || touchAccel) car.planeAlt += 32 * dt;
+                    if (keys['KeyQ'] || touchBrake) car.planeAlt -= 32 * dt;
+                    car.h = sampleGround(car.lon, car.lat);
+                    car.planeAlt = Math.max(car.h + 12, Math.min(3500, car.planeAlt));
+                    const ch = car.heading + car.camYawOffset, pr = Cesium.Math.toRadians(car.pitchDeg), hz = car.dist * Math.cos(pr), vt = Math.max(2, car.dist * Math.sin(-pr) + 1);
+                    cam.setView({ destination: Cesium.Cartesian3.fromDegrees(car.lon - Math.sin(ch) * hz / M_PER_DEG_LON, car.lat - Math.cos(ch) * hz / M_PER_DEG_LAT, car.planeAlt + vt), orientation: { heading: ch, pitch: pr, roll: car.roll * 0.25 } });
+                    sfx.update('plane', 0);
+                    statusEl.textContent = `✈️ 드론 · 고도 ${Math.max(0, Math.round(car.planeAlt - car.h))}m · ${currentPlace.name}`;
+                } else {
+                    sfx.update('free', 0);
+                }
+
+                if (now - lastRegionSync > 3500) {
+                    lastRegionSync = now;
+                    global3D.syncRegion(car.lon, car.lat);
+                }
+                let ml = car.lon, mla = car.lat, mh = car.heading;
+                if (!car.active) {
+                    try { const cp = cam.positionCartographic; if (cp) { ml = Cesium.Math.toDegrees(cp.longitude); mla = Cesium.Math.toDegrees(cp.latitude); mh = cam.heading; } } catch (_) {}
+                }
+                minimap.draw(now, ml, mla, mh, car.mode);
+            }
+            requestAnimationFrame(tick);
+        }
+
+        window.addEventListener('load', async () => {
+            try {
+                // Free ESRI World Imagery (no Ion token needed!)
+                const imageryProvider = await Cesium.ArcGisMapServerImageryProvider.fromUrl(
+                    'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'
+                );
+                viewer = new Cesium.Viewer('vmap', {
+                    baseLayer: new Cesium.ImageryLayer(imageryProvider),
+                    terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+                    animation: false, timeline: false, baseLayerPicker: false,
+                    geocoder: false, homeButton: false, infoBox: false,
+                    sceneModePicker: false, selectionIndicator: false,
+                    navigationHelpButton: false, fullscreenButton: false,
+                });
+                viewer.scene.globe.depthTestAgainstTerrain = true;
+                viewer.scene.fog.enabled = true;
+                viewer.scene.fog.density = 0.00004;
+                viewer.camera.setView({
+                    destination: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat - 0.0032, 240),
+                    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-32), roll: 0 },
+                });
+
+                initCarEntity();
+                envSystem.onViewerReady();
+                global3D.syncRegion(CENTER.lon, CENTER.lat);
+
+                if (!customRoute.tryAutoStart()) {
+                    statusEl.textContent = '🌍 준비 완료 · 도쿄타워 (PLATEAU 실사 3D) · B 키 또는 [🚗 차량]으로 출발하세요!';
+                }
+                requestAnimationFrame(tick);
+            } catch (err) {
+                console.error(err);
+                statusEl.textContent = '글로벌 3D 지도 초기화 실패: ' + err.message;
+            }
+        });
+    </script>
+</body>
+
+</html>
