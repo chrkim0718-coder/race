@@ -390,9 +390,10 @@
             shinjuku:        { region: '🇯🇵 일본 (실사 3D)', name: '신주쿠 도청·역', lon: 139.6917, lat: 35.6896, headingDeg: 90 },
             odaiba:          { region: '🇯🇵 일본 (실사 3D)', name: '도쿄 오다이바', lon: 139.7753, lat: 35.6272, headingDeg: 330 },
             tokyo_station:   { region: '🇯🇵 일본 (실사 3D)', name: '도쿄역·마루노우치', lon: 139.7671, lat: 35.6812, headingDeg: 180 },
+            yokohama_mm:     { region: '🇯🇵 일본 (실사 3D)', name: '요코하마 미나토미라이', lon: 139.6325, lat: 35.4550, headingDeg: 135 },
             osaka_doton:     { region: '🇯🇵 일본 (실사 3D)', name: '오사카 도톤보리', lon: 135.5013, lat: 34.6687, headingDeg: 90 },
-            kyoto_kiyomizu:  { region: '🇯🇵 일본 (실사 3D)', name: '교토 기요미즈데라', lon: 135.7850, lat: 34.9949, headingDeg: 270 },
-            sapporo:         { region: '🇯🇵 일본 (실사 3D)', name: '삿포로 오도리공원', lon: 141.3545, lat: 43.0600, headingDeg: 90 },
+            osaka_umeda:     { region: '🇯🇵 일본 (실사 3D)', name: '오사카 우메다', lon: 135.4959, lat: 34.7025, headingDeg: 180 },
+            kyoto_kiyomizu:  { region: '🇯🇵 일본 (실사 3D)', name: '교토 기온·기요미즈', lon: 135.7751, lat: 35.0037, headingDeg: 90 },
             // 🇨🇭 스위스 (swisstopo 초정밀 3D 지형·건물) (6)
             interlaken:      { region: '🇨🇭 스위스 (정밀 3D)', name: '인터라켄', lon: 7.8632, lat: 46.6863, headingDeg: 180 },
             lauterbrunnen:   { region: '🇨🇭 스위스 (정밀 3D)', name: '라우터브루넨', lon: 7.9091, lat: 46.5935, headingDeg: 170 },
@@ -466,21 +467,49 @@
             });
         })();
 
-        // =========================================================================
-        // Free Global 3D Layers Manager (PLATEAU Tokyo LOD2 + swisstopo + OSM 3D)
-        // =========================================================================
-        const PLATEAU_TOKYO_URLS = [
-            { name: '도쿄 미나토구', offsetM: -42.5, url: 'https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json' },
-            { name: '도쿄 시부야구', offsetM: -53.5, url: 'https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json' },
-            { name: '도쿄 신주쿠구', offsetM: -62.5, url: 'https://assets.cms.plateau.reearth.io/assets/bd/b65e04-6bec-44ac-9320-da09ce196d06/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json' },
-            { name: '도쿄 치요다구', offsetM: -40.5, url: 'https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json' },
-        ];
+        // Free Official 3D Tiles Regions (Japan PLATEAU LOD2 + Switzerland swisstopo)
+        const PLATEAU_REGIONS = {
+            tokyo: {
+                label: '🇯🇵 도쿄 PLATEAU 실사 3D',
+                bounds: [139.62, 35.58, 139.86, 35.75],
+                tiles: [
+                    { name: '도쿄 미나토구', offsetM: -42.5, url: 'https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json' },
+                    { name: '도쿄 시부야구', offsetM: -53.5, url: 'https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json' },
+                    { name: '도쿄 신주쿠구', offsetM: -62.5, url: 'https://assets.cms.plateau.reearth.io/assets/bd/b65e04-6bec-44ac-9320-da09ce196d06/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json' },
+                    { name: '도쿄 치요다구', offsetM: -40.5, url: 'https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json' },
+                ],
+            },
+            yokohama: {
+                label: '🇯🇵 요코하마 PLATEAU 실사 3D',
+                bounds: [139.56, 35.40, 139.70, 35.50],
+                tiles: [
+                    { name: '요코하마 니시구', offsetM: -39.0, url: 'https://assets.cms.plateau.reearth.io/assets/4a/84f474-71c4-4b33-a328-0c5798b79f2f/14100_yokohama-shi_city_2024_citygml_2_op_bldg_3dtiles_14103_nishi-ku_lod2/tileset.json' },
+                    { name: '요코하마 나카구', offsetM: -35.0, url: 'https://assets.cms.plateau.reearth.io/assets/94/a960a4-7e19-439f-8249-b743e939102a/14100_yokohama-shi_city_2024_citygml_2_op_bldg_3dtiles_14104_naka-ku_lod2/tileset.json' },
+                ],
+            },
+            osaka: {
+                label: '🇯🇵 오사카 PLATEAU 실사 3D',
+                bounds: [135.44, 34.63, 135.56, 34.74],
+                tiles: [
+                    { name: '오사카 기타구', offsetM: -39.0, url: 'https://assets.cms.plateau.reearth.io/assets/92/1459fa-4102-4cfe-a56f-6fe5c7764178/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27127_kita-ku_lod2/tileset.json' },
+                    { name: '오사카 주오구', offsetM: -43.0, url: 'https://assets.cms.plateau.reearth.io/assets/6b/bea10b-2d85-46e6-8786-4ef504aeeb28/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27128_chuo-ku_lod2/tileset.json' },
+                ],
+            },
+            kyoto: {
+                label: '🇯🇵 교토 PLATEAU 실사 3D',
+                bounds: [135.72, 34.97, 135.82, 35.04],
+                tiles: [
+                    { name: '교토 나카교구', offsetM: -73.0, url: 'https://assets.cms.plateau.reearth.io/assets/04/eaac56-936e-49e2-a91b-0db31a6ed192/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26104_nakagyo-ku_lod2/tileset.json' },
+                    { name: '교토 히가시야마구', offsetM: -77.0, url: 'https://assets.cms.plateau.reearth.io/assets/25/dd4c50-5342-4a0b-ac51-05ffb138b8b5/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26105_higashiyama-ku_lod2/tileset.json' },
+                ],
+            },
+        };
         const SWISSTOPO_TERRAIN_URL = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/';
         const SWISSTOPO_BLDG_URL = 'https://vectortiles.geo.admin.ch/3d-tiles/ch.swisstopo.swisstlm3d.3d/20201020/tileset.json';
 
         let viewer = null;
         const global3D = (() => {
-            let plateauLoaded = false;
+            const loadedRegions = new Set();
             let swissLoaded = false;
             let activeTerrainMode = 'ellipsoid';
             const loadedTilesets = [];
@@ -489,43 +518,45 @@
             let osmFetching = false;
             let lastOsmAt = 0;
 
-            function isInTokyoCore(lon, lat) {
-                return lon >= 139.62 && lon <= 139.86 && lat >= 35.58 && lat <= 35.75;
+            function findPlateauRegion(lon, lat) {
+                for (const [key, reg] of Object.entries(PLATEAU_REGIONS)) {
+                    const [w, s, e, n] = reg.bounds;
+                    if (lon >= w && lon <= e && lat >= s && lat <= n) return key;
+                }
+                return null;
             }
             function isInSwitzerland(lon, lat) {
                 return lon >= 5.9 && lon <= 10.6 && lat >= 45.75 && lat <= 47.85;
             }
 
-            async function loadPlateauTokyo() {
-                if (plateauLoaded || !viewer) return;
-                plateauLoaded = true;
-                if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🇯🇵 도쿄 PLATEAU 실사 LOD2 로딩 중...';
-                // Tokyo geoid undulation is ~+36.7m above WGS84 ellipsoid; lower PLATEAU tiles onto ellipsoid ground
-                const TOKYO_GEOID_OFFSET_M = -36.7;
-                const plateauShader = new Cesium.CustomShader({
-                    lightingModel: Cesium.LightingModel.UNLIT,
-                });
-                for (const item of PLATEAU_TOKYO_URLS) {
+            async function loadPlateauRegion(regionKey) {
+                const reg = PLATEAU_REGIONS[regionKey];
+                if (!reg || !viewer) return;
+                if (loadedRegions.has(regionKey)) {
+                    if (layerInfoEl) layerInfoEl.textContent = `3D 레이어: ${reg.label} + ESRI 위성`;
+                    return;
+                }
+                loadedRegions.add(regionKey);
+                if (layerInfoEl) layerInfoEl.textContent = `3D 레이어: ${reg.label} 로딩 중...`;
+                const plateauShader = new Cesium.CustomShader({ lightingModel: Cesium.LightingModel.UNLIT });
+                for (const item of reg.tiles) {
                     try {
                         const ts = await Cesium.Cesium3DTileset.fromUrl(item.url, {
                             maximumScreenSpaceError: 4,
                             skipLevelOfDetail: false,
                             customShader: plateauShader,
                         });
-                        // Shift tileset radially downward along ward surface normal so buildings sit flush on ground
                         const carto = Cesium.Cartographic.fromCartesian(ts.boundingSphere.center);
                         const surf = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 0.0);
-                        const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, item.offsetM || TOKYO_GEOID_OFFSET_M);
-                        const translation = Cesium.Cartesian3.subtract(offset, surf, new Cesium.Cartesian3());
-                        ts.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
-
+                        const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, item.offsetM);
+                        ts.modelMatrix = Cesium.Matrix4.fromTranslation(Cesium.Cartesian3.subtract(offset, surf, new Cesium.Cartesian3()));
                         viewer.scene.primitives.add(ts);
                         loadedTilesets.push(ts);
                     } catch (e) {
                         console.warn('PLATEAU load warn:', item.name, e);
                     }
                 }
-                if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🇯🇵 도쿄 PLATEAU 실사 LOD2 + ESRI 위성';
+                if (layerInfoEl) layerInfoEl.textContent = `3D 레이어: ${reg.label} + ESRI 위성`;
             }
 
             async function ensureSwitzerland(enable) {
@@ -646,10 +677,11 @@
 
             function syncRegion(lon, lat) {
                 if (!viewer) return;
-                if (isInTokyoCore(lon, lat)) {
+                const pKey = findPlateauRegion(lon, lat);
+                if (pKey) {
                     ensureSwitzerland(false);
                     if (osmDataSource) osmDataSource.show = false;
-                    loadPlateauTokyo();
+                    loadPlateauRegion(pKey);
                 } else if (isInSwitzerland(lon, lat)) {
                     if (osmDataSource) osmDataSource.show = false;
                     ensureSwitzerland(true);
@@ -1690,18 +1722,16 @@
         function toggleMinimap() { minimap.toggle(); }
         function toggleMinimapVisibility() { minimap.toggleVisibility(); }
 
-        // =========================================================================
-        // World Autonomous Tour Courses (8 Global Scenic Courses) + Custom Route
-        // =========================================================================
+        // World Autonomous Tour Courses (8 Verified Free 3D Scenic Courses: Japan PLATEAU + Switzerland swisstopo)
         const TOUR_COURSES = [
             { id: 'tokyo_odaiba', name: '🇯🇵 도쿄 오다이바 → 도쿄타워', subtitle: '일본 · PLATEAU 실사 3D · 48 km/h', speedKmh: 48, legOut: '오다이바→레인보우브릿지→도쿄타워', legBack: '도쿄타워→레인보우브릿지→오다이바', waypoints: [[139.7753, 35.6272], [139.7632, 35.6366], [139.7454, 35.6586]] },
             { id: 'tokyo_shibuya', name: '🇯🇵 도쿄 시부야 → 신주쿠', subtitle: '일본 · PLATEAU 실사 3D · 38 km/h', speedKmh: 38, legOut: '시부야→오모테산도→신주쿠', legBack: '신주쿠→오모테산도→시부야', waypoints: [[139.7005, 35.6595], [139.7089, 35.6652], [139.6968, 35.6895]] },
+            { id: 'yokohama_bay', name: '🇯🇵 요코하마 미나토미라이 → 야마시타', subtitle: '일본 · PLATEAU 실사 3D · 40 km/h', speedKmh: 40, legOut: '미나토미라이→아카렌가→야마시타공원', legBack: '야마시타공원→미나토미라이', waypoints: [[139.6325, 35.4550], [139.6428, 35.4526], [139.6498, 35.4458]] },
+            { id: 'osaka_midosuji', name: '🇯🇵 오사카 우메다 → 도톤보리', subtitle: '일본 · PLATEAU 실사 3D · 38 km/h', speedKmh: 38, legOut: '우메다→미도스지→도톤보리', legBack: '도톤보리→미도스지→우메다', waypoints: [[135.4979, 34.7024], [135.5005, 34.6850], [135.5013, 34.6687]] },
+            { id: 'kyoto_gion', name: '🇯🇵 교토 가라스마 → 기온', subtitle: '일본 · PLATEAU 실사 3D · 34 km/h', speedKmh: 34, legOut: '가라스마→시조도리→기온', legBack: '기온→시조도리→가라스마', waypoints: [[135.7594, 35.0037], [135.7685, 35.0037], [135.7782, 35.0037]] },
             { id: 'swiss_alps', name: '🇨🇭 스위스 인터라켄 → 라우터브루넨', subtitle: '스위스 · swisstopo 3D 알프스 · 48 km/h', speedKmh: 48, legOut: '인터라켄→알프스 계곡→라우터브루넨', legBack: '라우터브루넨→인터라켄', waypoints: [[7.8632, 46.6863], [7.8965, 46.6435], [7.9091, 46.5935]] },
             { id: 'swiss_zurich', name: '🇨🇭 스위스 취리히 호반 드라이브', subtitle: '스위스 · swisstopo 3D · 42 km/h', speedKmh: 42, legOut: '취리히 호수→구시가지→중앙역', legBack: '중앙역→취리히 호수', waypoints: [[8.5558, 47.3490], [8.5450, 47.3663], [8.5402, 47.3779]] },
-            { id: 'sf_gg', name: '🇺🇸 샌프란시스코 금문교 → 해안', subtitle: '미국 · 골든게이트 브릿지 · 56 km/h', speedKmh: 56, legOut: '마린헤드랜드→금문교→피셔맨즈워프', legBack: '피셔맨즈워프→금문교→마린', waypoints: [[-122.4810, 37.8324], [-122.4783, 37.8199], [-122.4480, 37.8050], [-122.4177, 37.8080]] },
-            { id: 'nyc_midtown', name: '🇺🇸 뉴욕 브루클린 브릿지 → 타임스퀘어', subtitle: '미국 · 맨해튼 도심 · 42 km/h', speedKmh: 42, legOut: '브루클린→브릿지→타임스퀘어', legBack: '타임스퀘어→브루클린 브릿지', waypoints: [[-73.9903, 40.7010], [-73.9969, 40.7061], [-73.9885, 40.7420], [-73.9855, 40.7580]] },
-            { id: 'paris_champs', name: '🇫🇷 파리 개선문 → 샹젤리제 → 에펠탑', subtitle: '프랑스 · 파리 핵심 명소 · 38 km/h', speedKmh: 38, legOut: '개선문→샹젤리제→에펠탑', legBack: '에펠탑→샹젤리제→개선문', waypoints: [[2.2950, 48.8738], [2.3125, 48.8676], [2.2945, 48.8584]] },
-            { id: 'hawaii_coast', name: '🇺🇸 하와이 와이키키 → 다이아몬드헤드', subtitle: '미국 · 오아후 해안도로 · 44 km/h', speedKmh: 44, legOut: '와이키키→다이아몬드헤드→카할라', legBack: '카할라→다이아몬드헤드→와이키키', waypoints: [[-157.8330, 21.2810], [-157.8165, 21.2570], [-157.7860, 21.2660]] },
+            { id: 'swiss_furka', name: '🇨🇭 스위스 알프스 푸르카 패스', subtitle: '스위스 · swisstopo 3D 산악 고개 · 42 km/h', speedKmh: 42, legOut: '레알프→푸르카 정상→글레치', legBack: '글레치→푸르카 정상→레알프', waypoints: [[8.5025, 46.5992], [8.4150, 46.5726], [8.3612, 46.5612]] },
         ];
 
         const bugakTour = (() => {
