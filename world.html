@@ -768,7 +768,20 @@
             );
             extraModels.walkParts = [
                 viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0, 0, 1.56), false), ellipsoid: { radii: new Cesium.Cartesian3(0.17, 0.17, 0.19), material: Cesium.Color.fromCssColorString('#f5d0b5') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0, -0.02, 1.66), false), ellipsoid: { radii: new Cesium.Cartesian3(0.18, 0.18, 0.11), material: Cesium.Color.fromCssColorString('#1e293b') }, show: false }),
                 viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0, 0, 1.12), false), orientation: new Cesium.CallbackProperty(walkOrient, false), box: { dimensions: new Cesium.Cartesian3(0.28, 0.44, 0.56), material: Cesium.Color.fromCssColorString('#2563eb') }, show: false }),
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, -0.11, Math.sin(extraModels.walkSwing) * 0.22, 0.42), false),
+                    orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, -0.11, Math.sin(extraModels.walkSwing) * 0.22, 0.42), new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, Math.sin(extraModels.walkSwing) * 0.45, 0)), false),
+                    box: { dimensions: new Cesium.Cartesian3(0.15, 0.15, 0.78), material: Cesium.Color.fromCssColorString('#1e293b') }, show: false,
+                }),
+                viewer.entities.add({
+                    position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0.11, -Math.sin(extraModels.walkSwing) * 0.22, 0.42), false),
+                    orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0.11, -Math.sin(extraModels.walkSwing) * 0.22, 0.42), new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, -Math.sin(extraModels.walkSwing) * 0.45, 0)), false),
+                    box: { dimensions: new Cesium.Cartesian3(0.15, 0.15, 0.78), material: Cesium.Color.fromCssColorString('#1e293b') }, show: false,
+                }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, -0.30, -Math.sin(extraModels.walkSwing) * 0.18, 1.08), false), orientation: new Cesium.CallbackProperty(walkOrient, false), box: { dimensions: new Cesium.Cartesian3(0.12, 0.12, 0.52), material: Cesium.Color.fromCssColorString('#3b82f6') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.h + car.walkY, car.heading, 0.30, Math.sin(extraModels.walkSwing) * 0.18, 1.08), false), orientation: new Cesium.CallbackProperty(walkOrient, false), box: { dimensions: new Cesium.Cartesian3(0.12, 0.12, 0.52), material: Cesium.Color.fromCssColorString('#3b82f6') }, show: false }),
             ];
 
             extraModels.droneShadow = viewer.entities.add({
@@ -780,12 +793,40 @@
                 Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt),
                 new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2, -0.06, -car.roll)
             );
+            const ffGraphite = Cesium.Color.fromCssColorString('#292e36');
+            const ffOrange = Cesium.Color.fromCssColorString('#eb5714');
+            const ffDarkMetal = Cesium.Color.fromCssColorString('#14171c');
+            const ffLensGlass = Cesium.Color.fromCssColorString('#1a2e3d');
+            const ffPropBlur = Cesium.Color.fromCssColorString('#d9e0ea').withAlpha(0.55);
             const ffScale = 1.8;
+            const motorOffsets = [
+                [-0.38 * ffScale,  0.36 * ffScale],
+                [ 0.38 * ffScale,  0.36 * ffScale],
+                [-0.38 * ffScale, -0.36 * ffScale],
+                [ 0.38 * ffScale, -0.36 * ffScale],
+            ];
             extraModels.droneParts = [
-                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.44 * ffScale, 0.28 * ffScale, 0.11 * ffScale), material: Cesium.Color.fromCssColorString('#292e36') }, show: false }),
-                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.01 * ffScale, 0.055 * ffScale), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.34 * ffScale, 0.22 * ffScale, 0.05 * ffScale), material: Cesium.Color.fromCssColorString('#eb5714') }, show: false }),
-                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), new Cesium.HeadingPitchRoll(car.heading - Math.PI / 4, -0.06, -car.roll)), false), box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: Cesium.Color.fromCssColorString('#292e36') }, show: false }),
-                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), new Cesium.HeadingPitchRoll(car.heading - 3 * Math.PI / 4, -0.06, -car.roll)), false), box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: Cesium.Color.fromCssColorString('#292e36') }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.44 * ffScale, 0.28 * ffScale, 0.11 * ffScale), material: ffGraphite }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.01 * ffScale, 0.055 * ffScale), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.34 * ffScale, 0.22 * ffScale, 0.05 * ffScale), material: ffOrange }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, -0.14 * ffScale, 0, -0.13 * ffScale), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.36 * ffScale, 0.025 * ffScale, 0.025 * ffScale), material: ffDarkMetal }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0.14 * ffScale, 0, -0.13 * ffScale), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.36 * ffScale, 0.025 * ffScale, 0.025 * ffScale), material: ffDarkMetal }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.23 * ffScale, -0.035 * ffScale), false), orientation: new Cesium.CallbackProperty(droneOrient, false), box: { dimensions: new Cesium.Cartesian3(0.08 * ffScale, 0.09 * ffScale, 0.08 * ffScale), material: ffDarkMetal }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, 0, 0.275 * ffScale, -0.035 * ffScale), false), ellipsoid: { radii: new Cesium.Cartesian3(0.028 * ffScale, 0.028 * ffScale, 0.028 * ffScale), material: ffLensGlass }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), new Cesium.HeadingPitchRoll(car.heading - Math.PI / 4, -0.06, -car.roll)), false), box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: ffGraphite }, show: false }),
+                viewer.entities.add({ position: new Cesium.CallbackProperty(() => Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), false), orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.planeAlt), new Cesium.HeadingPitchRoll(car.heading - 3 * Math.PI / 4, -0.06, -car.roll)), false), box: { dimensions: new Cesium.Cartesian3(1.06 * ffScale, 0.045 * ffScale, 0.035 * ffScale), material: ffGraphite }, show: false }),
+                ...motorOffsets.flatMap(([rx, ry], idx) => [
+                    viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.03 * ffScale), false), cylinder: { length: 0.07 * ffScale, topRadius: 0.042 * ffScale, bottomRadius: 0.042 * ffScale, material: ffDarkMetal }, show: false }),
+                    viewer.entities.add({ position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.068 * ffScale), false), ellipsoid: { radii: new Cesium.Cartesian3(0.030 * ffScale, 0.030 * ffScale, 0.022 * ffScale), material: ffOrange }, show: false }),
+                    viewer.entities.add({
+                        position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.085 * ffScale), false),
+                        orientation: new Cesium.CallbackProperty(() => Cesium.Transforms.headingPitchRollQuaternion(localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.085 * ffScale), new Cesium.HeadingPitchRoll(extraModels.rotorAngle * (idx % 2 === 0 ? 1 : -1), 0, 0)), false),
+                        box: { dimensions: new Cesium.Cartesian3(0.46 * ffScale, 0.045 * ffScale, 0.012 * ffScale), material: ffPropBlur }, show: false,
+                    }),
+                    viewer.entities.add({
+                        position: new Cesium.CallbackProperty(() => localOffsetPos(car.lon, car.lat, car.planeAlt, car.heading, rx, ry, 0.085 * ffScale), false),
+                        ellipse: { semiMajorAxis: 0.24 * ffScale, semiMinorAxis: 0.24 * ffScale, height: new Cesium.CallbackProperty(() => car.planeAlt + 0.085 * ffScale, false), material: ffPropBlur.withAlpha(0.28) }, show: false,
+                    }),
+                ]),
             ];
 
             car.ready = true;
@@ -799,12 +840,19 @@
                 }).then((m) => {
                     viewer.scene.primitives.add(m);
                     extraModels.walkPrimitive = m;
-                    const r = (m.boundingSphere && m.boundingSphere.radius) || 1;
-                    m.scale = (r > 0.001 && r < 0.25) ? (1.0 / r) : 1.0;
-                    extraModels.walkGlb = true;
-                    setWalkAnimation('idle');
-                    updateEntityVisibility();
-                }).catch(() => {});
+                    const onWalkReady = () => {
+                        try {
+                            const r = (m.boundingSphere && m.boundingSphere.radius) || 1;
+                            m.scale = (r > 0.001 && r < 0.25) ? (1.0 / r) : 1.0;
+                        } catch (_) {}
+                        extraModels.walkGlb = true;
+                        setWalkAnimation('idle');
+                        updateEntityVisibility();
+                    };
+                    if (m.ready) onWalkReady();
+                    else if (m.readyEvent && m.readyEvent.addEventListener) m.readyEvent.addEventListener(onWalkReady);
+                    else setTimeout(onWalkReady, 400);
+                }).catch((err) => { console.warn('walker.glb warn:', err); });
             }
         }
 
@@ -2014,6 +2062,12 @@
                     car.lon += Math.sin(car.heading) * fwd * spd * dt / M_PER_DEG_LON;
                     car.lat += Math.cos(car.heading) * fwd * spd * dt / M_PER_DEG_LAT;
                     car.h += (sampleGround(car.lon, car.lat) - car.h) * Math.min(1, dt * 12);
+                    if (Math.abs(fwd) > 0.08 && car.walkY <= 0.01) {
+                        car.walkBob += dt * (run ? 14 : 9);
+                        extraModels.walkSwing = car.walkBob;
+                    } else if (car.walkY <= 0.01) {
+                        extraModels.walkSwing *= Math.pow(0.05, dt);
+                    }
                     if (extraModels.walkGlb && extraModels.walkPrimitive) {
                         extraModels.walkPrimitive.show = !car.walkFpv;
                         setWalkAnimation(Math.abs(fwd) > 0.08 ? (run ? 'run' : 'walk') : 'idle');
@@ -2033,6 +2087,7 @@
                     const fwd = Math.max(-1, Math.min(1, touchFwd + (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0)));
                     const turn = Math.max(-1, Math.min(1, touchSteer + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0)));
                     car.heading += turn * 1.45 * dt; car.roll += (-turn * 0.22 - car.roll) * Math.min(1, dt * 8);
+                    extraModels.rotorAngle += dt * (boost ? 38 : 26);
                     const spd = boost ? 140 : 58;
                     car.lon += Math.sin(car.heading) * fwd * spd * dt / M_PER_DEG_LON;
                     car.lat += Math.cos(car.heading) * fwd * spd * dt / M_PER_DEG_LAT;
