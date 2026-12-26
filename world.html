@@ -470,10 +470,10 @@
         // Free Global 3D Layers Manager (PLATEAU Tokyo LOD2 + swisstopo + OSM 3D)
         // =========================================================================
         const PLATEAU_TOKYO_URLS = [
-            { name: '도쿄 미나토구', url: 'https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json' },
-            { name: '도쿄 시부야구', url: 'https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json' },
-            { name: '도쿄 신주쿠구', url: 'https://assets.cms.plateau.reearth.io/assets/bd/b65e04-6bec-44ac-9320-da09ce196d06/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json' },
-            { name: '도쿄 치요다구', url: 'https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json' },
+            { name: '도쿄 미나토구', offsetM: -42.5, url: 'https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json' },
+            { name: '도쿄 시부야구', offsetM: -53.5, url: 'https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json' },
+            { name: '도쿄 신주쿠구', offsetM: -62.5, url: 'https://assets.cms.plateau.reearth.io/assets/bd/b65e04-6bec-44ac-9320-da09ce196d06/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json' },
+            { name: '도쿄 치요다구', offsetM: -40.5, url: 'https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json' },
         ];
         const SWISSTOPO_TERRAIN_URL = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/';
         const SWISSTOPO_BLDG_URL = 'https://vectortiles.geo.admin.ch/3d-tiles/ch.swisstopo.swisstlm3d.3d/20201020/tileset.json';
@@ -512,10 +512,10 @@
                             skipLevelOfDetail: false,
                             customShader: plateauShader,
                         });
-                        // Shift tileset radially downward along Tokyo surface normal so buildings sit flush on ground
+                        // Shift tileset radially downward along ward surface normal so buildings sit flush on ground
                         const carto = Cesium.Cartographic.fromCartesian(ts.boundingSphere.center);
                         const surf = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 0.0);
-                        const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, TOKYO_GEOID_OFFSET_M);
+                        const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, item.offsetM || TOKYO_GEOID_OFFSET_M);
                         const translation = Cesium.Cartesian3.subtract(offset, surf, new Cesium.Cartesian3());
                         ts.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
 
