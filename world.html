@@ -538,7 +538,46 @@
                 }
                 loadedRegions.add(regionKey);
                 if (layerInfoEl) layerInfoEl.textContent = `3D 레이어: ${reg.label} 로딩 중...`;
-                const plateauShader = new Cesium.CustomShader({ lightingModel: Cesium.LightingModel.UNLIT });
+                const plateauShader = new Cesium.CustomShader({
+                    lightingModel: Cesium.LightingModel.UNLIT,
+                    fragmentShaderText: `
+                        void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+                            vec3 col = material.diffuse;
+                            float cMax = max(col.r, max(col.g, col.b));
+                            float cMin = min(col.r, min(col.g, col.b));
+                            float sat = (cMax - cMin) / max(cMax, 0.001);
+                            float luma = dot(col, vec3(0.299, 0.587, 0.114));
+
+                            // Detect untextured/flat gray surrounding buildings in PLATEAU
+                            float isGray = 1.0 - smoothstep(0.07, 0.22, sat);
+
+                            // Soft directional sun + sky shading for 3D depth without dark black faces
+                            vec3 nEC = normalize(fsInput.attributes.normalEC);
+                            vec3 sunDir = normalize(vec3(0.45, 0.55, 0.70));
+                            float ndl = dot(nEC, sunDir) * 0.5 + 0.5;
+                            float shade = mix(0.76, 1.12, ndl);
+
+                            // Give untextured gray buildings warm urban architectural tones + subtle floor window rhythm
+                            vec3 pos = fsInput.attributes.positionMC;
+                            float bVar = fract(sin(floor(pos.x * 0.04) * 12.9898 + floor(pos.y * 0.04) * 78.233) * 43758.5453);
+                            vec3 warmTone = mix(
+                                vec3(0.95, 0.91, 0.85), // warm ivory / sandstone
+                                mix(vec3(0.86, 0.90, 0.95), vec3(0.92, 0.87, 0.81), step(0.5, bVar)),
+                                bVar
+                            );
+                            // Subtle horizontal window bands on vertical walls (not roofs)
+                            float wallMask = 1.0 - smoothstep(0.65, 0.90, abs(nEC.z));
+                            float floorBand = smoothstep(0.25, 0.45, fract(pos.z * 0.28)) * (1.0 - smoothstep(0.72, 0.90, fract(pos.z * 0.28)));
+                            vec3 tintedGray = mix(col, warmTone * clamp(luma * 1.18 + 0.14, 0.45, 1.0), 0.72);
+                            tintedGray = mix(tintedGray, tintedGray * vec3(0.76, 0.84, 0.94), floorBand * wallMask * 0.28);
+
+                            // Enhance textured landmarks slightly (e.g. Tokyo Tower orange/white)
+                            vec3 vividCol = mix(vec3(luma), col, 1.14) * 1.04;
+                            vec3 finalCol = mix(vividCol, tintedGray, isGray) * shade;
+                            material.diffuse = clamp(finalCol, 0.0, 1.0);
+                        }
+                    `,
+                });
                 for (const item of reg.tiles) {
                     try {
                         const ts = await Cesium.Cesium3DTileset.fromUrl(item.url, {
@@ -630,38 +669,44 @@
                     osmDataSource.entities.suspendEvents();
                     osmDataSource.entities.removeAll();
 
+                    // Warm opaque architectural tones (no ghostly translucent gray boxes)
                     const palette = [
-                        Cesium.Color.fromCssColorString('#cbd5e1'),
-                        Cesium.Color.fromCssColorString('#94a3b8'),
-                        Cesium.Color.fromCssColorString('#dbeafe'),
-                        Cesium.Color.fromCssColorString('#e2e8f0'),
-                        Cesium.Color.fromCssColorString('#bfdbfe'),
+                        Cesium.Color.fromCssColorString('#ece6dc'),
+                        Cesium.Color.fromCssColorString('#e2d9cb'),
+                        Cesium.Color.fromCssColorString('#d9cfc0'),
+                        Cesium.Color.fromCssColorString('#e7dfd3'),
+                        Cesium.Color.fromCssColorString('#dfd4c4'),
                     ];
                     let count = 0;
                     for (const w of ways) {
                         if (count >= 260) break;
+                        const tags = w.tags || {};
+                        // Skip non-box landmark towers/bridges (e.g. Eiffel Tower) so they don't become giant gray slabs
+                        if (tags.building === 'tower' || tags.building === 'bridge' || tags.man_made === 'tower' || tags['building:part']) continue;
                         const degs = [];
                         for (const nid of w.nodes) {
                             const pt = nodes.get(nid);
                             if (pt) { degs.push(pt[0], pt[1]); }
                         }
                         if (degs.length < 8) continue;
-                        const tags = w.tags || {};
                         let h = parseFloat(tags.height);
                         if (!isFinite(h) || h <= 0) {
                             const lv = parseFloat(tags['building:levels']);
-                            h = (isFinite(lv) && lv > 0) ? lv * 3.4 : (9 + ((w.id % 5) * 4));
+                            h = (isFinite(lv) && lv > 0) ? lv * 3.4 : (10 + ((w.id % 4) * 3.5));
                         }
-                        h = Math.max(4, Math.min(420, h));
-                        const col = palette[w.id % palette.length].withAlpha(0.92);
+                        // Skip overly tall spike pillars (> 120m without explicit levels)
+                        if (h > 120 && !tags['building:levels']) continue;
+                        h = Math.max(4, Math.min(180, h));
+                        const minH = Math.max(0, parseFloat(tags.min_height) || 0);
+                        const col = palette[w.id % palette.length];
                         osmDataSource.entities.add({
                             polygon: {
                                 hierarchy: Cesium.Cartesian3.fromDegreesArray(degs),
-                                height: 0,
-                                extrudedHeight: h,
+                                height: minH,
+                                extrudedHeight: Math.max(minH + 3, h),
                                 material: col,
                                 outline: true,
-                                outlineColor: Cesium.Color.fromCssColorString('#475569').withAlpha(0.45),
+                                outlineColor: Cesium.Color.fromCssColorString('#64748b').withAlpha(0.55),
                             },
                         });
                         count++;
@@ -1235,8 +1280,8 @@
             }
         });
 
-        // Camera drag/wheel orbit
-        function isUiOverlayTarget(t) { return !!(t && t.closest && t.closest('#hud, #joyBase, #pedalGroup, #status, #minimapWrap, button, input, a, select')); }
+        // Camera drag/wheel orbit (identical to index.html: PC mouse + mobile touch)
+        function isUiOverlayTarget(t) { return !!(t && t.closest && t.closest('#hud, #joyBase, #pedalGroup, #status, #minimapWrap, #camToast, button, input, a, select, textarea')); }
         window.addEventListener('wheel', (e) => {
             if (!car.active || isCurrentFpv() || isUiOverlayTarget(e.target)) return;
             e.preventDefault(); e.stopPropagation();
@@ -1244,20 +1289,63 @@
         }, { passive: false, capture: true });
 
         let camDragId = null, lastDX = 0, lastDY = 0;
-        window.addEventListener('contextmenu', (e) => { if (car.active && !isUiOverlayTarget(e.target)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+        window.addEventListener('contextmenu', (e) => {
+            if (!isUiOverlayTarget(e.target)) { e.preventDefault(); e.stopPropagation(); }
+        }, { capture: true });
         window.addEventListener('pointerdown', (e) => {
             if (e.pointerType !== 'mouse' || !car.active || (e.button !== 0 && e.button !== 2) || isUiOverlayTarget(e.target)) return;
             if (e.button === 0 && e.target && e.target.tagName !== 'CANVAS') return;
             camDragId = e.pointerId; lastDX = e.clientX; lastDY = e.clientY;
+            try { if (e.target && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId); } catch (_) {}
+            e.preventDefault(); e.stopPropagation();
         }, { capture: true });
         window.addEventListener('pointermove', (e) => {
             if (camDragId === null || e.pointerId !== camDragId || !car.active) return;
             car.camYawOffset += (e.clientX - lastDX) * 0.008;
             setCamPitch(car.pitchDeg + (e.clientY - lastDY) * 0.28);
             lastDX = e.clientX; lastDY = e.clientY;
+            e.preventDefault(); e.stopPropagation();
         }, { capture: true });
-        window.addEventListener('pointerup', (e) => { if (e.pointerId === camDragId) camDragId = null; }, { capture: true });
+        const endCamDrag = (e) => { if (camDragId !== null && (!e || e.pointerId === undefined || e.pointerId === camDragId)) camDragId = null; };
+        window.addEventListener('pointerup', endCamDrag, { capture: true });
+        window.addEventListener('pointercancel', endCamDrag, { capture: true });
+        window.addEventListener('blur', () => { camDragId = null; });
         window.addEventListener('dblclick', (e) => { if (car.active && !isUiOverlayTarget(e.target) && e.target.tagName === 'CANVAS') car.camYawOffset = 0; }, { capture: true });
+
+        // Mobile: 1-finger drag to orbit/tilt, 2-finger pinch to zoom
+        const vmapEl = document.getElementById('vmap');
+        const camTouches = new Map();
+        let lastPinchDist = null, lastTouchX = 0, lastTouchY = 0;
+        vmapEl.addEventListener('touchstart', (e) => {
+            if (!car.active || isUiOverlayTarget(e.target)) return;
+            for (const t of e.changedTouches) camTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+            if (camTouches.size === 1) { const p = Array.from(camTouches.values())[0]; lastTouchX = p.x; lastTouchY = p.y; lastPinchDist = null; }
+            else if (camTouches.size >= 2) { const pts = Array.from(camTouches.values()); lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y); }
+            e.preventDefault();
+        }, { passive: false });
+        vmapEl.addEventListener('touchmove', (e) => {
+            if (!car.active || camTouches.size === 0) return;
+            for (const t of e.changedTouches) if (camTouches.has(t.identifier)) camTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+            if (camTouches.size === 1) {
+                const p = Array.from(camTouches.values())[0];
+                car.camYawOffset += (p.x - lastTouchX) * 0.009;
+                setCamPitch(car.pitchDeg + (p.y - lastTouchY) * 0.30);
+                lastTouchX = p.x; lastTouchY = p.y;
+            } else if (camTouches.size >= 2) {
+                const pts = Array.from(camTouches.values());
+                const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                if (lastPinchDist !== null && lastPinchDist > 8) setCamDist(car.dist + (lastPinchDist - d) * 0.16);
+                lastPinchDist = d;
+            }
+            e.preventDefault();
+        }, { passive: false });
+        const endCamTouch = (e) => {
+            for (const t of e.changedTouches) camTouches.delete(t.identifier);
+            if (camTouches.size === 1) { const p = Array.from(camTouches.values())[0]; lastTouchX = p.x; lastTouchY = p.y; lastPinchDist = null; }
+            else if (camTouches.size === 0) lastPinchDist = null;
+        };
+        vmapEl.addEventListener('touchend', endCamTouch, { passive: true });
+        vmapEl.addEventListener('touchcancel', endCamTouch, { passive: true });
 
         // Keys & touch
         const keys = {};
@@ -2131,6 +2219,13 @@
                     statusEl.textContent = `✈️ 드론 · 고도 ${Math.max(0, Math.round(car.planeAlt - car.h))}m · ${currentPlace.name}`;
                 } else {
                     sfx.update('free', 0);
+                    const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 140 : 45) * dt;
+                    if (keys['KeyW'] || keys['ArrowUp']) cam.moveForward(speed);
+                    if (keys['KeyS'] || keys['ArrowDown']) cam.moveBackward(speed);
+                    if (keys['KeyA'] || keys['ArrowLeft']) cam.moveLeft(speed);
+                    if (keys['KeyD'] || keys['ArrowRight']) cam.moveRight(speed);
+                    if (keys['KeyE'] || keys['Space']) cam.moveUp(speed * 0.7);
+                    if (keys['KeyQ'] || keys['KeyC']) cam.moveDown(speed * 0.7);
                 }
 
                 if (now - lastRegionSync > 3500) {
@@ -2163,6 +2258,17 @@
                 viewer.scene.globe.depthTestAgainstTerrain = true;
                 viewer.scene.fog.enabled = true;
                 viewer.scene.fog.density = 0.00004;
+                // Match V-World free-camera controls: Left-drag = pan, Wheel = zoom, Right-drag = tilt/rotate
+                try {
+                    const ssc = viewer.scene.screenSpaceCameraController;
+                    ssc.tiltEventTypes = [
+                        Cesium.CameraEventType.RIGHT_DRAG,
+                        Cesium.CameraEventType.MIDDLE_DRAG,
+                        Cesium.CameraEventType.PINCH,
+                        { eventType: Cesium.CameraEventType.LEFT_DRAG, modifier: Cesium.KeyboardEventModifier.CTRL },
+                    ];
+                    ssc.zoomEventTypes = [Cesium.CameraEventType.WHEEL, Cesium.CameraEventType.PINCH];
+                } catch (_) {}
                 viewer.camera.setView({
                     destination: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat - 0.0032, 240),
                     orientation: { heading: 0, pitch: Cesium.Math.toRadians(-32), roll: 0 },
