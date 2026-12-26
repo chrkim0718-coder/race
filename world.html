@@ -1344,14 +1344,14 @@
                             fragmentShader: `
                                 uniform sampler2D colorTexture;
                                 uniform float uSharpen; uniform float uContrast; uniform float uSaturation; uniform float uVignette;
-                                varying vec2 v_textureCoordinates;
+                                in vec2 v_textureCoordinates;
                                 void main() {
                                     vec2 uv = v_textureCoordinates;
-                                    vec4 b = texture2D(colorTexture, uv);
+                                    vec4 b = texture(colorTexture, uv);
                                     vec3 col = b.rgb;
                                     if (uSharpen > 0.001) {
                                         vec2 px = 1.0 / czm_viewport.zw;
-                                        vec3 blur = (texture2D(colorTexture, uv + vec2(0.0, px.y)).rgb + texture2D(colorTexture, uv - vec2(0.0, px.y)).rgb + texture2D(colorTexture, uv + vec2(px.x, 0.0)).rgb + texture2D(colorTexture, uv - vec2(px.x, 0.0)).rgb) * 0.25;
+                                        vec3 blur = (texture(colorTexture, uv + vec2(0.0, px.y)).rgb + texture(colorTexture, uv - vec2(0.0, px.y)).rgb + texture(colorTexture, uv + vec2(px.x, 0.0)).rgb + texture(colorTexture, uv - vec2(px.x, 0.0)).rgb) * 0.25;
                                         col = max(col + clamp((col - blur) * uSharpen, -0.12, 0.12), 0.0);
                                     }
                                     col = (col - 0.5) * uContrast + 0.5;
@@ -1359,7 +1359,7 @@
                                     col = mix(vec3(l), col, uSaturation);
                                     vec2 p = uv * 2.0 - 1.0;
                                     col *= 1.0 - clamp(dot(p, p) * uVignette, 0.0, 0.16);
-                                    gl_FragColor = vec4(clamp(col, 0.0, 1.0), b.a);
+                                    out_FragColor = vec4(clamp(col, 0.0, 1.0), b.a);
                                 }
                             `,
                             uniforms: {
