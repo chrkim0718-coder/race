@@ -1078,16 +1078,22 @@
             syncCameraSlidersVisibility();
 
             if (target === 'car') {
+                btnBrakeEl.innerHTML = '<span>브레이크</span><span class="key-cap">S / ↓</span>';
+                btnGasEl.innerHTML = '<span>가속</span><span class="key-cap">W / ↑</span>';
                 btnCam.textContent = `시점: ${CAM_PRESETS[car.camMode].name} (V)`;
                 car.h = sampleGround(car.lon, car.lat);
                 if (prevMode !== 'car') { car.dist = 16; car.pitchDeg = -22; }
                 setCamDist(car.dist); setCamPitch(car.pitchDeg);
             } else if (target === 'walk') {
+                btnBrakeEl.innerHTML = '<span>점프</span><span class="key-cap">Space</span>';
+                btnGasEl.innerHTML = '<span>달리기</span><span class="key-cap">Shift</span>';
                 car.h = sampleGround(car.lon, car.lat);
                 car.dist = 5.5; car.pitchDeg = car.walkFpv ? -4 : -14;
                 btnCam.textContent = `시점: ${car.walkFpv ? '1인칭' : '3인칭'} (V)`;
                 setCamDist(car.dist); setCamPitch(car.pitchDeg);
             } else if (target === 'plane') {
+                btnBrakeEl.innerHTML = '<span>하강</span><span class="key-cap">Q</span>';
+                btnGasEl.innerHTML = '<span>상승</span><span class="key-cap">E</span>';
                 car.h = sampleGround(car.lon, car.lat);
                 car.planeAlt = Math.max(car.h + 75, prevMode === 'plane' ? car.planeAlt : car.h + 75);
                 car.dist = 10; car.pitchDeg = -15; setCamDist(car.dist); setCamPitch(car.pitchDeg);
@@ -2264,6 +2270,12 @@
                     const run = keys['ShiftLeft'] || keys['ShiftRight'] || touchAccel;
                     const fwd = Math.max(-1, Math.min(1, touchFwd + (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0)));
                     const turn = Math.max(-1, Math.min(1, touchSteer + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0)));
+                    // Align walk direction to current camera view when pressing W/S so W always moves toward what you look at
+                    if (Math.abs(fwd) > 0.05 && Math.abs(car.camYawOffset) > 0.001) {
+                        const align = car.camYawOffset * Math.min(1, dt * 8);
+                        car.heading += align;
+                        car.camYawOffset -= align;
+                    }
                     car.heading += turn * 1.9 * dt;
                     const spd = run ? 7.5 : 2.6;
                     car.lon += Math.sin(car.heading) * fwd * spd * dt / M_PER_DEG_LON;
@@ -2293,6 +2305,12 @@
                     const boost = keys['ShiftLeft'] || keys['ShiftRight'];
                     const fwd = Math.max(-1, Math.min(1, touchFwd + (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0)));
                     const turn = Math.max(-1, Math.min(1, touchSteer + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0)));
+                    // Align drone heading smoothly to current camera view when pressing W/S so W always flies forward into view
+                    if (Math.abs(fwd) > 0.05 && Math.abs(car.camYawOffset) > 0.001) {
+                        const align = car.camYawOffset * Math.min(1, dt * 8);
+                        car.heading += align;
+                        car.camYawOffset -= align;
+                    }
                     car.heading += turn * 1.45 * dt; car.roll += (-turn * 0.22 - car.roll) * Math.min(1, dt * 8);
                     extraModels.rotorAngle += dt * (boost ? 38 : 26);
                     const spd = boost ? 140 : 58;
