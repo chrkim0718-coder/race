@@ -816,7 +816,7 @@
         }
 
         let lastHeightSampleAt = 0;
-        let cachedMeshHeight = 0;
+        let cachedMeshHeight = null;
 
         function getHeightExcludeList() {
             const ex = [];
@@ -833,7 +833,7 @@
         function sampleGlobeHeight(lon, lat) {
             if (!viewer) return 0;
             if (global3D.isGoogleActive()) {
-                return cachedMeshHeight;
+                return cachedMeshHeight !== null ? cachedMeshHeight : car.h;
             }
             const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
             return (typeof h === 'number' && isFinite(h)) ? h : 0;
@@ -845,25 +845,41 @@
                 return sampleGlobeHeight(lon, lat);
             }
             const now = performance.now();
-            if (!force && now - lastHeightSampleAt < 80) return cachedMeshHeight;
+            if (!force && cachedMeshHeight !== null && now - lastHeightSampleAt < 80) return cachedMeshHeight;
             lastHeightSampleAt = now;
             const walkPrim = extraModels.walkPrimitive;
             const prevWalkShow = walkPrim ? walkPrim.show : false;
             try {
                 if (walkPrim) walkPrim.show = false;
-                const carto = Cesium.Cartographic.fromDegrees(lon, lat);
-                const h = viewer.scene.sampleHeight(carto, getHeightExcludeList());
-                if (typeof h === 'number' && isFinite(h) && h > -200 && h < 9000) {
-                    // Reject sudden roof spikes while driving unless forced (initial teleport)
-                    if (force || cachedMeshHeight === 0 || Math.abs(h - cachedMeshHeight) < 18) {
-                        cachedMeshHeight = h;
+                const exclude = getHeightExcludeList();
+                // On force/initial spawn, sample center + 4 nearby points and take the lowest to avoid landing on tall rooftops/trees
+                const offsets = force
+                    ? [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]
+                    : [[0, 0]];
+                let bestH = null;
+                for (const [dx, dy] of offsets) {
+                    const carto = Cesium.Cartographic.fromDegrees(lon + dx / M_PER_DEG_LON, lat + dy / M_PER_DEG_LAT);
+                    const h = viewer.scene.sampleHeight(carto, exclude);
+                    if (typeof h === 'number' && isFinite(h) && h > -200 && h < 9000) {
+                        if (bestH === null || h < bestH) bestH = h;
+                    }
+                }
+                if (bestH !== null) {
+                    if (force || cachedMeshHeight === null) {
+                        cachedMeshHeight = bestH;
+                    } else {
+                        const diff = bestH - cachedMeshHeight;
+                        // Always allow dropping down to the real road surface; reject sudden upward rooftop spikes (> 8m)
+                        if (diff <= 8) {
+                            cachedMeshHeight = bestH;
+                        }
                     }
                 }
             } catch (_) {
             } finally {
                 if (walkPrim) walkPrim.show = prevWalkShow;
             }
-            return cachedMeshHeight;
+            return cachedMeshHeight !== null ? cachedMeshHeight : car.h;
         }
 
         function carOrient() {
@@ -1340,7 +1356,7 @@
             M_PER_DEG_LON = 111320 * Math.cos(lat * Math.PI / 180);
             car.heading = headingRad; car.camYawOffset = 0; car.speed = 0; car.roll = 0; car.pitch = 0;
             smoothCamAlt = null;
-            cachedMeshHeight = 0;
+            cachedMeshHeight = null;
             global3D.syncRegion(lon, lat);
             car.h = sampleGround(lon, lat, true);
             if (!car.active) toggleCar();
@@ -1991,7 +2007,7 @@
                 M_PER_DEG_LON = 111320 * Math.cos(p0[1] * Math.PI / 180);
                 car.lon = p0[0]; car.lat = p0[1]; car.heading = bearingRad(p0, p1);
                 car.camYawOffset = 0; car.speed = 8; car.roll = 0; car.pitch = 0;
-                smoothCamAlt = null; cachedMeshHeight = 0; cineCam.reset();
+                smoothCamAlt = null; cachedMeshHeight = null; cineCam.reset();
                 global3D.syncRegion(p0[0], p0[1]);
                 car.h = sampleGround(car.lon, car.lat, true);
                 [400, 1200, 2600, 4200].forEach((ms) => setTimeout(() => {
