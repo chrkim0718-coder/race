@@ -467,7 +467,10 @@
             });
         })();
 
-        // Free Official 3D Tiles Regions (Japan PLATEAU LOD2 + Switzerland swisstopo)
+        // Google Photorealistic 3D Tiles key is loaded securely from Vercel env (/api/tiles-config)
+        let GOOGLE_3D_KEY = '';
+
+        // Free Official 3D Tiles Regions (Fallback when Google 3D quota is exhausted)
         const PLATEAU_REGIONS = {
             tokyo: {
                 label: '🇯🇵 도쿄 PLATEAU 실사 3D',
@@ -509,6 +512,8 @@
 
         let viewer = null;
         const global3D = (() => {
+            let googleActive = false;
+            let googleTileset = null;
             const loadedRegions = new Set();
             let swissLoaded = false;
             let activeTerrainMode = 'ellipsoid';
@@ -517,6 +522,40 @@
             let lastOsmCenter = null;
             let osmFetching = false;
             let lastOsmAt = 0;
+
+            async function initGoogle3DTiles() {
+                if (!viewer) return false;
+                if (!GOOGLE_3D_KEY) {
+                    try {
+                        const r = await fetch('./api/tiles-config', { cache: 'no-store' });
+                        if (r.ok) {
+                            const cfg = await r.json();
+                            if (cfg && cfg.enabled && cfg.key) GOOGLE_3D_KEY = cfg.key;
+                        }
+                    } catch (_) {}
+                }
+                if (!GOOGLE_3D_KEY) return false;
+                if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🌍 Google Photorealistic 3D 로딩 중...';
+                try {
+                    const url = `https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(GOOGLE_3D_KEY)}`;
+                    const ts = await Cesium.Cesium3DTileset.fromUrl(url, {
+                        showCreditsOnScreen: true,
+                        maximumScreenSpaceError: 8,
+                    });
+                    viewer.scene.primitives.add(ts);
+                    viewer.scene.globe.show = false;
+                    googleTileset = ts;
+                    googleActive = true;
+                    loadedTilesets.push(ts);
+                    if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🌍 Google Photorealistic 3D Tiles (전 세계 실사 3D)';
+                    return true;
+                } catch (err) {
+                    console.warn('Google 3D Tiles unavailable (quota or key), falling back to free 3D layers:', err);
+                    googleActive = false;
+                    if (viewer && viewer.scene && viewer.scene.globe) viewer.scene.globe.show = true;
+                    return false;
+                }
+            }
 
             function findPlateauRegion(lon, lat) {
                 for (const [key, reg] of Object.entries(PLATEAU_REGIONS)) {
@@ -721,7 +760,7 @@
             }
 
             function syncRegion(lon, lat) {
-                if (!viewer) return;
+                if (!viewer || googleActive) return;
                 const pKey = findPlateauRegion(lon, lat);
                 if (pKey) {
                     ensureSwitzerland(false);
@@ -737,7 +776,7 @@
                 }
             }
 
-            return { syncRegion, getTilesets: () => loadedTilesets };
+            return { initGoogle3DTiles, syncRegion, isGoogleActive: () => googleActive, getGoogleTileset: () => googleTileset, getTilesets: () => loadedTilesets };
         })();
 
         // =========================================================================
@@ -776,14 +815,55 @@
             c.enableZoom = enabled; c.enableTilt = enabled; c.enableLook = enabled;
         }
 
+        let lastHeightSampleAt = 0;
+        let cachedMeshHeight = 0;
+
+        function getHeightExcludeList() {
+            const ex = [];
+            if (car.entity) ex.push(car.entity);
+            if (car.shadow) ex.push(car.shadow);
+            if (extraModels.walkShadow) ex.push(extraModels.walkShadow);
+            if (extraModels.walkPrimitive) ex.push(extraModels.walkPrimitive);
+            if (extraModels.walkParts && extraModels.walkParts.length) ex.push(...extraModels.walkParts);
+            if (extraModels.droneShadow) ex.push(extraModels.droneShadow);
+            if (extraModels.droneParts && extraModels.droneParts.length) ex.push(...extraModels.droneParts);
+            return ex;
+        }
+
         function sampleGlobeHeight(lon, lat) {
             if (!viewer) return 0;
+            if (global3D.isGoogleActive()) {
+                return cachedMeshHeight;
+            }
             const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
             return (typeof h === 'number' && isFinite(h)) ? h : 0;
         }
 
-        function sampleGround(lon, lat) {
-            return sampleGlobeHeight(lon, lat);
+        function sampleGround(lon, lat, force = false) {
+            if (!viewer) return 0;
+            if (!global3D.isGoogleActive()) {
+                return sampleGlobeHeight(lon, lat);
+            }
+            const now = performance.now();
+            if (!force && now - lastHeightSampleAt < 80) return cachedMeshHeight;
+            lastHeightSampleAt = now;
+            const walkPrim = extraModels.walkPrimitive;
+            const prevWalkShow = walkPrim ? walkPrim.show : false;
+            try {
+                if (walkPrim) walkPrim.show = false;
+                const carto = Cesium.Cartographic.fromDegrees(lon, lat);
+                const h = viewer.scene.sampleHeight(carto, getHeightExcludeList());
+                if (typeof h === 'number' && isFinite(h) && h > -200 && h < 9000) {
+                    // Reject sudden roof spikes while driving unless forced (initial teleport)
+                    if (force || cachedMeshHeight === 0 || Math.abs(h - cachedMeshHeight) < 18) {
+                        cachedMeshHeight = h;
+                    }
+                }
+            } catch (_) {
+            } finally {
+                if (walkPrim) walkPrim.show = prevWalkShow;
+            }
+            return cachedMeshHeight;
         }
 
         function carOrient() {
@@ -1254,8 +1334,9 @@
             M_PER_DEG_LON = 111320 * Math.cos(lat * Math.PI / 180);
             car.heading = headingRad; car.camYawOffset = 0; car.speed = 0; car.roll = 0; car.pitch = 0;
             smoothCamAlt = null;
+            cachedMeshHeight = 0;
             global3D.syncRegion(lon, lat);
-            car.h = sampleGround(lon, lat);
+            car.h = sampleGround(lon, lat, true);
             if (!car.active) toggleCar();
 
             const pitchRad = Cesium.Math.toRadians(car.pitchDeg);
@@ -1265,7 +1346,10 @@
                 destination: Cesium.Cartesian3.fromDegrees(lon - (Math.sin(headingRad) * horiz) / M_PER_DEG_LON, lat - (Math.cos(headingRad) * horiz) / M_PER_DEG_LAT, car.h + vert),
                 orientation: { heading: headingRad, pitch: pitchRad, roll: 0 },
             });
-            [500, 1500].forEach((ms) => setTimeout(() => { car.h = sampleGround(car.lon, car.lat); }, ms));
+            [350, 1000, 2200, 4000].forEach((ms) => setTimeout(() => {
+                const g = sampleGround(car.lon, car.lat, true);
+                if (isFinite(g)) car.h = g;
+            }, ms));
             statusEl.textContent = `📍 ${label} 도착 · W/↑ 키로 바로 출발하세요!`;
         }
 
@@ -1810,16 +1894,16 @@
         function toggleMinimap() { minimap.toggle(); }
         function toggleMinimapVisibility() { minimap.toggleVisibility(); }
 
-        // World Autonomous Tour Courses (8 Verified Free 3D Scenic Courses: Japan PLATEAU + Switzerland swisstopo)
+        // World Autonomous Tour Courses (8 Iconic Global Photorealistic 3D Courses)
         const TOUR_COURSES = [
-            { id: 'tokyo_odaiba', name: '🇯🇵 도쿄 오다이바 → 도쿄타워', subtitle: '일본 · PLATEAU 실사 3D · 48 km/h', speedKmh: 48, legOut: '오다이바→레인보우브릿지→도쿄타워', legBack: '도쿄타워→레인보우브릿지→오다이바', waypoints: [[139.7753, 35.6272], [139.7632, 35.6366], [139.7454, 35.6586]] },
-            { id: 'tokyo_shibuya', name: '🇯🇵 도쿄 시부야 → 신주쿠', subtitle: '일본 · PLATEAU 실사 3D · 38 km/h', speedKmh: 38, legOut: '시부야→오모테산도→신주쿠', legBack: '신주쿠→오모테산도→시부야', waypoints: [[139.7005, 35.6595], [139.7089, 35.6652], [139.6968, 35.6895]] },
-            { id: 'yokohama_bay', name: '🇯🇵 요코하마 미나토미라이 → 야마시타', subtitle: '일본 · PLATEAU 실사 3D · 40 km/h', speedKmh: 40, legOut: '미나토미라이→아카렌가→야마시타공원', legBack: '야마시타공원→미나토미라이', waypoints: [[139.6325, 35.4550], [139.6428, 35.4526], [139.6498, 35.4458]] },
-            { id: 'osaka_midosuji', name: '🇯🇵 오사카 우메다 → 도톤보리', subtitle: '일본 · PLATEAU 실사 3D · 38 km/h', speedKmh: 38, legOut: '우메다→미도스지→도톤보리', legBack: '도톤보리→미도스지→우메다', waypoints: [[135.4979, 34.7024], [135.5005, 34.6850], [135.5013, 34.6687]] },
-            { id: 'kyoto_gion', name: '🇯🇵 교토 가라스마 → 기온', subtitle: '일본 · PLATEAU 실사 3D · 34 km/h', speedKmh: 34, legOut: '가라스마→시조도리→기온', legBack: '기온→시조도리→가라스마', waypoints: [[135.7594, 35.0037], [135.7685, 35.0037], [135.7782, 35.0037]] },
-            { id: 'swiss_alps', name: '🇨🇭 스위스 인터라켄 → 라우터브루넨', subtitle: '스위스 · swisstopo 3D 알프스 · 48 km/h', speedKmh: 48, legOut: '인터라켄→알프스 계곡→라우터브루넨', legBack: '라우터브루넨→인터라켄', waypoints: [[7.8632, 46.6863], [7.8965, 46.6435], [7.9091, 46.5935]] },
-            { id: 'swiss_zurich', name: '🇨🇭 스위스 취리히 호반 드라이브', subtitle: '스위스 · swisstopo 3D · 42 km/h', speedKmh: 42, legOut: '취리히 호수→구시가지→중앙역', legBack: '중앙역→취리히 호수', waypoints: [[8.5558, 47.3490], [8.5450, 47.3663], [8.5402, 47.3779]] },
-            { id: 'swiss_furka', name: '🇨🇭 스위스 알프스 푸르카 패스', subtitle: '스위스 · swisstopo 3D 산악 고개 · 42 km/h', speedKmh: 42, legOut: '레알프→푸르카 정상→글레치', legBack: '글레치→푸르카 정상→레알프', waypoints: [[8.5025, 46.5992], [8.4150, 46.5726], [8.3612, 46.5612]] },
+            { id: 'sf_gg', name: '🇺🇸 샌프란시스코 금문교 → 해안', subtitle: '미국 · 골든게이트 브릿지 · 56 km/h', speedKmh: 56, legOut: '마린헤드랜드→금문교→피셔맨즈워프', legBack: '피셔맨즈워프→금문교→마린', waypoints: [[-122.4810, 37.8324], [-122.4783, 37.8199], [-122.4480, 37.8050], [-122.4177, 37.8080]] },
+            { id: 'paris_champs', name: '🇫🇷 파리 개선문 → 샹젤리제 → 에펠탑', subtitle: '프랑스 · 파리 핵심 명소 · 38 km/h', speedKmh: 38, legOut: '개선문→샹젤리제→에펠탑', legBack: '에펠탑→샹젤리제→개선문', waypoints: [[2.2950, 48.8738], [2.3125, 48.8676], [2.2945, 48.8584]] },
+            { id: 'tokyo_odaiba', name: '🇯🇵 도쿄 오다이바 → 도쿄타워', subtitle: '일본 · 레인보우브릿지 · 48 km/h', speedKmh: 48, legOut: '오다이바→레인보우브릿지→도쿄타워', legBack: '도쿄타워→레인보우브릿지→오다이바', waypoints: [[139.7753, 35.6272], [139.7632, 35.6366], [139.7454, 35.6586]] },
+            { id: 'nyc_midtown', name: '🇺🇸 뉴욕 브루클린 브릿지 → 타임스퀘어', subtitle: '미국 · 맨해튼 도심 · 42 km/h', speedKmh: 42, legOut: '브루클린→브릿지→타임스퀘어', legBack: '타임스퀘어→브루클린 브릿지', waypoints: [[-73.9903, 40.7010], [-73.9969, 40.7061], [-73.9885, 40.7420], [-73.9855, 40.7580]] },
+            { id: 'tokyo_shibuya', name: '🇯🇵 도쿄 시부야 → 신주쿠', subtitle: '일본 · 오모테산도·도심 · 38 km/h', speedKmh: 38, legOut: '시부야→오모테산도→신주쿠', legBack: '신주쿠→오모테산도→시부야', waypoints: [[139.7005, 35.6595], [139.7089, 35.6652], [139.6968, 35.6895]] },
+            { id: 'swiss_alps', name: '🇨🇭 스위스 인터라켄 → 라우터브루넨', subtitle: '스위스 · 알프스 계곡 · 48 km/h', speedKmh: 48, legOut: '인터라켄→알프스 계곡→라우터브루넨', legBack: '라우터브루넨→인터라켄', waypoints: [[7.8632, 46.6863], [7.8965, 46.6435], [7.9091, 46.5935]] },
+            { id: 'london_thames', name: '🇬🇧 런던 타워브릿지 → 빅벤', subtitle: '영국 · 템스강 랜드마크 · 38 km/h', speedKmh: 38, legOut: '타워브릿지→런던아이→빅벤', legBack: '빅벤→타워브릿지', waypoints: [[-0.0754, 51.5055], [-0.1195, 51.5033], [-0.1246, 51.5007]] },
+            { id: 'hawaii_coast', name: '🇺🇸 하와이 와이키키 → 다이아몬드헤드', subtitle: '미국 · 오아후 해안도로 · 44 km/h', speedKmh: 44, legOut: '와이키키→다이아몬드헤드→카할라', legBack: '카할라→다이아몬드헤드→와이키키', waypoints: [[-157.8330, 21.2810], [-157.8165, 21.2570], [-157.7860, 21.2660]] },
         ];
 
         const bugakTour = (() => {
@@ -1901,9 +1985,14 @@
                 M_PER_DEG_LON = 111320 * Math.cos(p0[1] * Math.PI / 180);
                 car.lon = p0[0]; car.lat = p0[1]; car.heading = bearingRad(p0, p1);
                 car.camYawOffset = 0; car.speed = 8; car.roll = 0; car.pitch = 0;
-                smoothCamAlt = null; cineCam.reset();
+                smoothCamAlt = null; cachedMeshHeight = 0; cineCam.reset();
                 global3D.syncRegion(p0[0], p0[1]);
-                car.h = sampleGround(car.lon, car.lat);
+                car.h = sampleGround(car.lon, car.lat, true);
+                [400, 1200, 2600, 4200].forEach((ms) => setTimeout(() => {
+                    if (!active || currentCourse.id !== course.id) return;
+                    const g = sampleGround(car.lon, car.lat, true);
+                    if (isFinite(g)) car.h = g;
+                }, ms));
                 active = true; syncUi();
             }
 
@@ -2276,10 +2365,15 @@
 
                 initCarEntity();
                 envSystem.onViewerReady();
-                global3D.syncRegion(CENTER.lon, CENTER.lat);
+                const hasGoogle = await global3D.initGoogle3DTiles();
+                if (!hasGoogle) {
+                    global3D.syncRegion(CENTER.lon, CENTER.lat);
+                }
 
                 if (!customRoute.tryAutoStart()) {
-                    statusEl.textContent = '🌍 준비 완료 · 도쿄타워 (PLATEAU 실사 3D) · B 키 또는 [🚗 차량]으로 출발하세요!';
+                    statusEl.textContent = hasGoogle
+                        ? '🌍 준비 완료 · Google 실사 3D (도쿄타워) · 금문교·파리·뉴욕 어디든 바로 달려 보세요!'
+                        : '🌍 준비 완료 · 무료 3D 모드 (도쿄타워 PLATEAU) · B 키 또는 [🚗 차량]으로 출발하세요!';
                 }
                 requestAnimationFrame(tick);
             } catch (err) {
