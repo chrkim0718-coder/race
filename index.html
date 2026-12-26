@@ -860,6 +860,7 @@
                     <button id="btnTourLoop" onclick="toggleBugakLoop()" style="display:none;padding:3px 7px;font-size:11px;" title="도착 후 왕복/순환 반복 주행">🔁 반복 ON</button>
                     <button id="btnTourShare" onclick="copyCustomRouteLink()" style="display:none;padding:3px 7px;font-size:11px;background:rgba(99,102,241,.32);border-color:rgba(165,180,252,.55);" title="현재 경로 공유 링크 복사">🔗 링크</button>
                     <button id="btnEnv" onclick="toggleEnvMenu()" style="padding:3px 8px;font-size:11px;background:rgba(99,102,241,.28);border-color:rgba(165,180,252,.5);" title="시간·날씨·배경음악 설정 (T/R/M)">☀️ 환경 ▾</button>
+                    <button id="btnHudMinimap" onclick="toggleMinimapVisibility()" style="padding:3px 8px;font-size:11px;background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);" title="미니맵 표시/숨기기 (N)">🗺️ 미니맵</button>
                     <button id="btnSound" onclick="toggleSound()" style="padding:3px 8px;font-size:11px;">🔊 소리</button>
                     <button id="btnTogglePanel" onclick="togglePanel()" style="padding:3px 9px;font-size:11px;">패널 접기 ▾</button>
                 </div>
@@ -923,6 +924,7 @@
             <button class="minimap-btn minimap-zoom" type="button" onclick="minimapZoom(1)" title="미니맵 확대">+</button>
             <button class="minimap-btn minimap-zoom" type="button" onclick="minimapZoom(-1)" title="미니맵 축소">−</button>
             <button class="minimap-btn" id="btnMinimapToggle" type="button" onclick="toggleMinimap()" title="미니맵 접기/열기">▾</button>
+            <button class="minimap-btn" type="button" onclick="toggleMinimapVisibility()" title="미니맵 완전히 숨기기 (N)">✕</button>
         </div>
     </div>
     <script>
@@ -2352,6 +2354,7 @@
                 if (e.code === 'KeyT' && typeof envSystem !== 'undefined') envSystem.cycleLight();
                 if (e.code === 'KeyR' && typeof envSystem !== 'undefined') envSystem.cycleWeather();
                 if (e.code === 'KeyM' && typeof envSystem !== 'undefined') envSystem.toggleBgm();
+                if (e.code === 'KeyN' && typeof toggleMinimapVisibility === 'function') toggleMinimapVisibility();
             }
             keys[e.code] = true;
         });
@@ -2777,8 +2780,8 @@
             const isMobileDevice = !!(window.matchMedia && (window.matchMedia('(max-width: 768px)').matches || window.matchMedia('(pointer: coarse)').matches));
             const GRAPHICS_PRESETS = [
                 { id: 'standard', icon: '⚡', ko: '표준',        desc: '가벼운 기본 렌더링 (모바일 권장)' },
-                { id: 'high',     icon: '🖥️', ko: '높음',        desc: 'HiDPI 1.5x · MSAA 2x · 2K 그림자 · 대기원근' },
-                { id: 'ultra',    icon: '✨', ko: '울트라 PC',   desc: 'HiDPI 2x · MSAA 4x · 4K 그림자 · SSAO · Bloom · 대기원근 · 샤프닝' },
+                { id: 'high',     icon: '🖥️', ko: '높음',        desc: 'HiDPI 1.5x · MSAA 2x · 2K 그림자 · 선명도 보정' },
+                { id: 'ultra',    icon: '✨', ko: '울트라 PC',   desc: 'HiDPI 2x · MSAA 4x · 4K 그림자 · SSAO · 최고 LOD · CAS 샤프닝' },
             ];
 
             const state = {
@@ -2882,11 +2885,10 @@
             let lastVisualApply = 0;
             let ultraPostStage = null;
             let ultraPostUniforms = {
-                uFogColor: [0.55, 0.70, 0.88],
-                uFogDensity: 0.00022,
-                uSharpen: 0.34,
-                uVignette: 0.18,
-                uFilmic: 0.45,
+                uSharpen: 0.42,
+                uContrast: 1.07,
+                uSaturation: 1.08,
+                uVignette: 0.08,
             };
 
             function ensureUltraPostStage(scene) {
@@ -2896,36 +2898,18 @@
                 try {
                     const frag = `
                         uniform sampler2D colorTexture;
-                        uniform sampler2D depthTexture;
-                        uniform vec3 uFogColor;
-                        uniform float uFogDensity;
                         uniform float uSharpen;
+                        uniform float uContrast;
+                        uniform float uSaturation;
                         uniform float uVignette;
-                        uniform float uFilmic;
                         varying vec2 v_textureCoordinates;
-
-                        vec3 acesFilm(vec3 x) {
-                            float a = 2.51;
-                            float b = 0.03;
-                            float c = 2.43;
-                            float d = 0.59;
-                            float e = 0.14;
-                            return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-                        }
-
-                        float linearEyeDepth(vec2 uv) {
-                            float raw = czm_readDepth(depthTexture, uv);
-                            if (raw >= 0.99995) return -1.0;
-                            vec4 eye = czm_windowToEyeCoordinates(gl_FragCoord.xy, raw);
-                            return abs(eye.z / max(abs(eye.w), 1e-6));
-                        }
 
                         void main() {
                             vec2 uv = v_textureCoordinates;
                             vec4 baseSample = texture2D(colorTexture, uv);
                             vec3 col = baseSample.rgb;
 
-                            // 1. Contrast-Adaptive Sharpening (5-tap unsharp mask for crisp 3D building facades)
+                            // 1. Contrast-Adaptive Sharpening (crisp 3D buildings, road markings & vehicle edges)
                             if (uSharpen > 0.001) {
                                 vec2 px = 1.0 / czm_viewport.zw;
                                 vec3 n = texture2D(colorTexture, uv + vec2(0.0, px.y)).rgb;
@@ -2934,32 +2918,20 @@
                                 vec3 w = texture2D(colorTexture, uv - vec2(px.x, 0.0)).rgb;
                                 vec3 blur = (n + s + e + w) * 0.25;
                                 vec3 diff = col - blur;
-                                // Clamp extreme halos on high-contrast sky/building edges
-                                col += clamp(diff * uSharpen, -0.10, 0.10);
+                                col += clamp(diff * uSharpen, -0.12, 0.12);
                                 col = max(col, 0.0);
                             }
 
-                            // 2. Depth-based Aerial Perspective (near road/car stays crisp, distant hills/city fade naturally)
-                            float dist = linearEyeDepth(uv);
-                            if (dist > 0.0 && uFogDensity > 0.00001) {
-                                float startDist = 90.0;
-                                float d = max(0.0, dist - startDist);
-                                float fogAmt = 1.0 - exp(-d * uFogDensity);
-                                fogAmt = clamp(fogAmt, 0.0, 0.74);
-                                col = mix(col, uFogColor, fogAmt);
-                            }
+                            // 2. Crisp dehaze contrast & natural color vibrance (no washed-out haze)
+                            col = (col - 0.5) * uContrast + 0.5;
+                            float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                            col = mix(vec3(luma), col, uSaturation);
 
-                            // 3. Subtle ACES Filmic contrast curve
-                            if (uFilmic > 0.001) {
-                                vec3 filmed = acesFilm(col * 1.12);
-                                col = mix(col, filmed, uFilmic);
-                            }
-
-                            // 4. Gentle cinematic lens vignette
+                            // 3. Very subtle edge vignette for depth
                             if (uVignette > 0.001) {
                                 vec2 p = uv * 2.0 - 1.0;
                                 float r2 = dot(p, p);
-                                col *= 1.0 - clamp(r2 * uVignette, 0.0, 0.34);
+                                col *= 1.0 - clamp(r2 * uVignette, 0.0, 0.18);
                             }
 
                             gl_FragColor = vec4(clamp(col, 0.0, 1.0), baseSample.a);
@@ -2969,16 +2941,10 @@
                         name: 'race_ultra_post',
                         fragmentShader: frag,
                         uniforms: {
-                            uFogColor: () => new Cesium.Color(
-                                ultraPostUniforms.uFogColor[0],
-                                ultraPostUniforms.uFogColor[1],
-                                ultraPostUniforms.uFogColor[2],
-                                1.0
-                            ),
-                            uFogDensity: () => ultraPostUniforms.uFogDensity,
                             uSharpen: () => ultraPostUniforms.uSharpen,
+                            uContrast: () => ultraPostUniforms.uContrast,
+                            uSaturation: () => ultraPostUniforms.uSaturation,
                             uVignette: () => ultraPostUniforms.uVignette,
-                            uFilmic: () => ultraPostUniforms.uFilmic,
                         },
                     }));
                 } catch (err) {
@@ -2998,6 +2964,14 @@
                 const isEnhanced = isUltra || isHigh;
                 const dprNow = window.devicePixelRatio || 1;
 
+                // Keep HDR & bloom off for V-World compatibility (prevents black sky & washed-out bloom veil)
+                try { scene.hdr = false; } catch (_) {}
+                try {
+                    if (scene.postProcessStages && scene.postProcessStages.bloom) {
+                        scene.postProcessStages.bloom.enabled = false;
+                    }
+                } catch (_) {}
+
                 // 1. HiDPI Resolution Scale
                 try {
                     viewer.resolutionScale = isUltra ? Math.min(dprNow, 2.0) : (isHigh ? Math.min(dprNow, 1.5) : 1.0);
@@ -3013,18 +2987,12 @@
                     }
                 } catch (_) {}
 
-                // 3. Globe LOD & Dynamic Sunlight Atmosphere
+                // 3. Globe LOD (keep V-World lighting clean & bright)
                 try {
                     if (scene.globe) {
                         scene.globe.maximumScreenSpaceError = isUltra ? 1.0 : (isHigh ? 1.5 : 2.5);
                         scene.globe.tileCacheSize = isUltra ? 6000 : (isHigh ? 4500 : (isMobileDevice ? 1600 : 4000));
-                        scene.globe.enableLighting = isEnhanced;
-                        if ('dynamicAtmosphereLighting' in scene.globe) {
-                            scene.globe.dynamicAtmosphereLighting = isEnhanced;
-                        }
-                        if ('dynamicAtmosphereLightingFromSun' in scene.globe) {
-                            scene.globe.dynamicAtmosphereLightingFromSun = isUltra;
-                        }
+                        scene.globe.enableLighting = false;
                     }
                 } catch (_) {}
 
@@ -3038,54 +3006,38 @@
                         viewer.shadowMap.enabled = isEnhanced;
                         viewer.shadowMap.softShadows = isEnhanced;
                         viewer.shadowMap.size = isUltra ? 4096 : 2048;
-                        viewer.shadowMap.darkness = 0.44;
+                        viewer.shadowMap.darkness = 0.48;
                     }
                 } catch (_) {}
 
-                // 5. SSAO (Ambient Occlusion)
+                // 5. Subtle SSAO (Ambient Occlusion for grounded buildings & vehicle)
                 try {
                     const ao = scene.postProcessStages && scene.postProcessStages.ambientOcclusion;
                     if (ao) {
                         ao.enabled = isUltra;
                         if (isUltra && ao.uniforms) {
-                            ao.uniforms.intensity = 2.0;
-                            ao.uniforms.bias = 0.1;
-                            ao.uniforms.lengthCap = 0.26;
-                            ao.uniforms.stepSize = 1.8;
+                            ao.uniforms.intensity = 1.6;
+                            ao.uniforms.bias = 0.12;
+                            ao.uniforms.lengthCap = 0.22;
+                            ao.uniforms.stepSize = 1.6;
                             ao.uniforms.blurStepSize = 0.86;
                         }
                     }
                 } catch (_) {}
 
-                // 6. HDR & Subtle Cinematic Bloom
-                try {
-                    scene.hdr = isUltra;
-                    const bloom = scene.postProcessStages && scene.postProcessStages.bloom;
-                    if (bloom) {
-                        bloom.enabled = isUltra;
-                        if (isUltra && bloom.uniforms) {
-                            bloom.uniforms.glowOnly = false;
-                            bloom.uniforms.contrast = 124;
-                            bloom.uniforms.brightness = -0.26;
-                            bloom.uniforms.delta = 1.0;
-                            bloom.uniforms.sigma = 2.2;
-                            bloom.uniforms.stepSize = 1.0;
-                        }
-                    }
-                } catch (_) {}
-
-                // 7. Depth-based Aerial Perspective + CAS Sharpening + ACES Filmic Post-Process
+                // 6. Crisp CAS Sharpening + Clear Contrast Post-Process (no depth-fog washout)
                 try {
                     const stage = isEnhanced ? ensureUltraPostStage(scene) : ultraPostStage;
                     if (stage) {
                         stage.enabled = isEnhanced;
-                        ultraPostUniforms.uSharpen = isUltra ? 0.36 : 0.22;
-                        ultraPostUniforms.uVignette = isUltra ? 0.16 : 0.08;
-                        ultraPostUniforms.uFilmic = isUltra ? 0.38 : 0.20;
+                        ultraPostUniforms.uSharpen = isUltra ? 0.44 : 0.26;
+                        ultraPostUniforms.uContrast = isUltra ? 1.07 : 1.04;
+                        ultraPostUniforms.uSaturation = isUltra ? 1.08 : 1.04;
+                        ultraPostUniforms.uVignette = isUltra ? 0.07 : 0.04;
                     }
                 } catch (_) {}
 
-                // 8. Re-tune 3D building tileset LOD
+                // 7. Re-tune 3D building tileset LOD
                 if (typeof tuneBuildingRetention === 'function') tuneBuildingRetention();
             }
 
@@ -3157,12 +3109,13 @@
 
                         if (scene.fog) {
                             scene.fog.enabled = true;
-                            scene.fog.density = Math.min(0.0012, base.fog * wx.fogMul * 1.45);
+                            const isClearDay = (state.weather === 'clear' || state.weather === 'wind') && base.lamps < 0.2;
+                            scene.fog.density = isClearDay ? 0.00004 : Math.min(0.0009, base.fog * wx.fogMul * 0.9);
                         }
 
                         if (scene.skyAtmosphere) {
-                            scene.skyAtmosphere.brightnessShift = Math.max(-0.85, Math.min(0.35, base.skyB + wx.skyBright));
-                            scene.skyAtmosphere.saturationShift = Math.max(-0.95, Math.min(0.45, base.skyS + wx.skySat));
+                            scene.skyAtmosphere.brightnessShift = Math.max(-0.55, Math.min(0.25, base.skyB + wx.skyBright));
+                            scene.skyAtmosphere.saturationShift = Math.max(-0.75, Math.min(0.35, base.skyS + wx.skySat));
                         }
 
                         if (scene.backgroundColor) {
@@ -3171,22 +3124,6 @@
                             const b = Math.min(255, Math.round(base.bg[2] * wx.brightMul)) / 255;
                             scene.backgroundColor = new Cesium.Color(r, g, b, 1.0);
                         }
-
-                        // Sync depth-based aerial perspective fog uniforms for High/Ultra PC post-process
-                        let fr = (base.bg[0] * 0.72 + base.mid[0] * 0.28) / 255;
-                        let fg = (base.bg[1] * 0.72 + base.mid[1] * 0.28) / 255;
-                        let fb = (base.bg[2] * 0.72 + base.mid[2] * 0.28) / 255;
-                        if (isRainLike) {
-                            fr = lerp(fr, 0.34, 0.55); fg = lerp(fg, 0.40, 0.55); fb = lerp(fb, 0.47, 0.55);
-                        } else if (isMisty || isSnow) {
-                            fr = lerp(fr, 0.78, 0.55); fg = lerp(fg, 0.84, 0.55); fb = lerp(fb, 0.89, 0.55);
-                        }
-                        ultraPostUniforms.uFogColor = [
-                            Math.max(0.03, Math.min(0.95, fr * wx.brightMul)),
-                            Math.max(0.04, Math.min(0.95, fg * wx.brightMul)),
-                            Math.max(0.08, Math.min(0.98, fb * wx.brightMul)),
-                        ];
-                        ultraPostUniforms.uFogDensity = Math.min(0.0014, base.fog * wx.fogMul * 1.15);
                     } catch (_) {}
                 }
             }
@@ -3928,14 +3865,30 @@
         function toggleEnvMenu() { envSystem.toggleMenu(); }
 
         const minimap = (() => {
+            const HIDDEN_KEY = 'race_minimap_hidden_v1';
             const wrap = document.getElementById('minimapWrap');
             const canvas = document.getElementById('minimapCanvas');
             const btnToggle = document.getElementById('btnMinimapToggle');
+            const btnHud = document.getElementById('btnHudMinimap');
             const ctx = canvas ? canvas.getContext('2d') : null;
             const tiles = new Map();
             let zoom = 15;
             let collapsed = false;
+            let hidden = false;
             let lastDraw = 0;
+
+            try { hidden = localStorage.getItem(HIDDEN_KEY) === '1'; } catch (_) {}
+
+            function syncVisibility() {
+                if (wrap) wrap.style.display = hidden ? 'none' : '';
+                if (btnHud) {
+                    btnHud.textContent = hidden ? '🗺️ 숨김' : '🗺️ 미니맵';
+                    btnHud.style.background = hidden ? 'rgba(255, 255, 255, .08)' : 'rgba(59, 130, 246, .28)';
+                    btnHud.style.borderColor = hidden ? 'rgba(255, 255, 255, .18)' : 'rgba(147, 197, 253, .45)';
+                    btnHud.style.opacity = hidden ? '0.75' : '1';
+                }
+            }
+            syncVisibility();
 
             function lonLatToTile(lon, lat, z) {
                 const n = Math.pow(2, z);
@@ -3974,6 +3927,16 @@
                 lastDraw = 0;
             }
 
+            function toggleVisibility() {
+                hidden = !hidden;
+                try { localStorage.setItem(HIDDEN_KEY, hidden ? '1' : '0'); } catch (_) {}
+                syncVisibility();
+                lastDraw = 0;
+                if (typeof showCamToast === 'function') {
+                    showCamToast(hidden ? '🗺️ 미니맵 숨김 (N 키로 다시 표시)' : '🗺️ 미니맵 표시');
+                }
+            }
+
             if (wrap) {
                 wrap.addEventListener('wheel', (e) => {
                     e.preventDefault();
@@ -3983,7 +3946,7 @@
             }
 
             function draw(now, lon, lat, heading, mode) {
-                if (!ctx || collapsed || now - lastDraw < 50) return;
+                if (!ctx || hidden || collapsed || now - lastDraw < 50) return;
                 lastDraw = now;
                 const w = canvas.width;
                 const h = canvas.height;
@@ -4042,10 +4005,11 @@
                 ctx.restore();
             }
 
-            return { draw, setZoom, toggle };
+            return { draw, setZoom, toggle, toggleVisibility };
         })();
         function minimapZoom(d) { minimap.setZoom(d); }
         function toggleMinimap() { minimap.toggle(); }
+        function toggleMinimapVisibility() { minimap.toggleVisibility(); }
 
         const TOUR_COURSES = [
             {
