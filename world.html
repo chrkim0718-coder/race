@@ -500,12 +500,25 @@
                 if (plateauLoaded || !viewer) return;
                 plateauLoaded = true;
                 if (layerInfoEl) layerInfoEl.textContent = '3D 레이어: 🇯🇵 도쿄 PLATEAU 실사 LOD2 로딩 중...';
+                // Tokyo geoid undulation is ~+36.7m above WGS84 ellipsoid; lower PLATEAU tiles onto ellipsoid ground
+                const TOKYO_GEOID_OFFSET_M = -36.7;
+                const plateauShader = new Cesium.CustomShader({
+                    lightingModel: Cesium.LightingModel.UNLIT,
+                });
                 for (const item of PLATEAU_TOKYO_URLS) {
                     try {
                         const ts = await Cesium.Cesium3DTileset.fromUrl(item.url, {
                             maximumScreenSpaceError: 4,
                             skipLevelOfDetail: false,
+                            customShader: plateauShader,
                         });
+                        // Shift tileset radially downward along Tokyo surface normal so buildings sit flush on ground
+                        const carto = Cesium.Cartographic.fromCartesian(ts.boundingSphere.center);
+                        const surf = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 0.0);
+                        const offset = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, TOKYO_GEOID_OFFSET_M);
+                        const translation = Cesium.Cartesian3.subtract(offset, surf, new Cesium.Cartesian3());
+                        ts.modelMatrix = Cesium.Matrix4.fromTranslation(translation);
+
                         viewer.scene.primitives.add(ts);
                         loadedTilesets.push(ts);
                     } catch (e) {
@@ -1331,7 +1344,7 @@
                 try { scene.globe.maximumScreenSpaceError = isUltra ? 1.0 : (isHigh ? 1.5 : 2.5); } catch (_) {}
                 try {
                     viewer.shadows = isEnh;
-                    if (viewer.shadowMap) { viewer.shadowMap.softShadows = isEnh; viewer.shadowMap.size = isUltra ? 4096 : 2048; viewer.shadowMap.darkness = 0.48; }
+                    if (viewer.shadowMap) { viewer.shadowMap.softShadows = isEnh; viewer.shadowMap.size = isUltra ? 4096 : 2048; viewer.shadowMap.darkness = 0.72; }
                 } catch (_) {}
                 try {
                     const ao = scene.postProcessStages.ambientOcclusion;
