@@ -1114,6 +1114,7 @@
             heading: Math.PI,
             speed: 0,
             roll: 0,
+            pitch: 0,
             walkY: 0,
             walkVy: 0,
             walkBob: 0,
@@ -1216,7 +1217,7 @@
         function carOrient() {
             const pos = Cesium.Cartesian3.fromDegrees(car.lon, car.lat, car.h);
             const yawOff = Cesium.Math.toRadians(car.yawOffsetDeg);
-            const hpr = new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2 + yawOff, 0, -car.roll);
+            const hpr = new Cesium.HeadingPitchRoll(car.heading - Math.PI / 2 + yawOff, car.pitch || 0, -car.roll);
             return Cesium.Transforms.headingPitchRollQuaternion(pos, hpr);
         }
 
@@ -1359,6 +1360,7 @@
                     scale: car.scale,
                     minimumPixelSize: 36,
                     maximumScale: 4.5,
+                    shadows: Cesium.ShadowMode.ENABLED,
                 },
                 show: false,
             });
@@ -2772,11 +2774,19 @@
                 clear_day:    ['golden', 'bossa_sunset', 'acoustic_folk', 'citypop_drive', 'orchestral_hope'],
             };
 
+            const isMobileDevice = !!(window.matchMedia && (window.matchMedia('(max-width: 768px)').matches || window.matchMedia('(pointer: coarse)').matches));
+            const GRAPHICS_PRESETS = [
+                { id: 'standard', icon: '⚡', ko: '표준',        desc: '가벼운 기본 렌더링 (모바일 권장)' },
+                { id: 'high',     icon: '🖥️', ko: '높음',        desc: 'HiDPI 1.5x · MSAA 2x · 2K 그림자 · 대기원근' },
+                { id: 'ultra',    icon: '✨', ko: '울트라 PC',   desc: 'HiDPI 2x · MSAA 4x · 4K 그림자 · SSAO · Bloom · 대기원근 · 샤프닝' },
+            ];
+
             const state = {
                 light: 'day',
                 weather: 'clear',
                 bgmEnabled: true,
                 bgmVolume: 0.65,
+                graphics: isMobileDevice ? 'standard' : 'ultra',
             };
 
             try {
@@ -2788,6 +2798,7 @@
                     if (typeof saved.bgmVolume === 'number' && isFinite(saved.bgmVolume)) {
                         state.bgmVolume = Math.max(0, Math.min(1, saved.bgmVolume));
                     }
+                    if (GRAPHICS_PRESETS.some((g) => g.id === saved.graphics)) state.graphics = saved.graphics;
                 }
             } catch (_) {}
 
@@ -2869,6 +2880,214 @@
 
             let curEnv = evalEnv(resolveTimeT());
             let lastVisualApply = 0;
+            let ultraPostStage = null;
+            let ultraPostUniforms = {
+                uFogColor: [0.55, 0.70, 0.88],
+                uFogDensity: 0.00022,
+                uSharpen: 0.34,
+                uVignette: 0.18,
+                uFilmic: 0.45,
+            };
+
+            function ensureUltraPostStage(scene) {
+                if (ultraPostStage || !scene || !scene.postProcessStages || typeof Cesium === 'undefined' || !Cesium.PostProcessStage) {
+                    return ultraPostStage;
+                }
+                try {
+                    const frag = `
+                        uniform sampler2D colorTexture;
+                        uniform sampler2D depthTexture;
+                        uniform vec3 uFogColor;
+                        uniform float uFogDensity;
+                        uniform float uSharpen;
+                        uniform float uVignette;
+                        uniform float uFilmic;
+                        varying vec2 v_textureCoordinates;
+
+                        vec3 acesFilm(vec3 x) {
+                            float a = 2.51;
+                            float b = 0.03;
+                            float c = 2.43;
+                            float d = 0.59;
+                            float e = 0.14;
+                            return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+                        }
+
+                        float linearEyeDepth(vec2 uv) {
+                            float raw = czm_readDepth(depthTexture, uv);
+                            if (raw >= 0.99995) return -1.0;
+                            vec4 eye = czm_windowToEyeCoordinates(gl_FragCoord.xy, raw);
+                            return abs(eye.z / max(abs(eye.w), 1e-6));
+                        }
+
+                        void main() {
+                            vec2 uv = v_textureCoordinates;
+                            vec4 baseSample = texture2D(colorTexture, uv);
+                            vec3 col = baseSample.rgb;
+
+                            // 1. Contrast-Adaptive Sharpening (5-tap unsharp mask for crisp 3D building facades)
+                            if (uSharpen > 0.001) {
+                                vec2 px = 1.0 / czm_viewport.zw;
+                                vec3 n = texture2D(colorTexture, uv + vec2(0.0, px.y)).rgb;
+                                vec3 s = texture2D(colorTexture, uv - vec2(0.0, px.y)).rgb;
+                                vec3 e = texture2D(colorTexture, uv + vec2(px.x, 0.0)).rgb;
+                                vec3 w = texture2D(colorTexture, uv - vec2(px.x, 0.0)).rgb;
+                                vec3 blur = (n + s + e + w) * 0.25;
+                                vec3 diff = col - blur;
+                                // Clamp extreme halos on high-contrast sky/building edges
+                                col += clamp(diff * uSharpen, -0.10, 0.10);
+                                col = max(col, 0.0);
+                            }
+
+                            // 2. Depth-based Aerial Perspective (near road/car stays crisp, distant hills/city fade naturally)
+                            float dist = linearEyeDepth(uv);
+                            if (dist > 0.0 && uFogDensity > 0.00001) {
+                                float startDist = 90.0;
+                                float d = max(0.0, dist - startDist);
+                                float fogAmt = 1.0 - exp(-d * uFogDensity);
+                                fogAmt = clamp(fogAmt, 0.0, 0.74);
+                                col = mix(col, uFogColor, fogAmt);
+                            }
+
+                            // 3. Subtle ACES Filmic contrast curve
+                            if (uFilmic > 0.001) {
+                                vec3 filmed = acesFilm(col * 1.12);
+                                col = mix(col, filmed, uFilmic);
+                            }
+
+                            // 4. Gentle cinematic lens vignette
+                            if (uVignette > 0.001) {
+                                vec2 p = uv * 2.0 - 1.0;
+                                float r2 = dot(p, p);
+                                col *= 1.0 - clamp(r2 * uVignette, 0.0, 0.34);
+                            }
+
+                            gl_FragColor = vec4(clamp(col, 0.0, 1.0), baseSample.a);
+                        }
+                    `;
+                    ultraPostStage = scene.postProcessStages.add(new Cesium.PostProcessStage({
+                        name: 'race_ultra_post',
+                        fragmentShader: frag,
+                        uniforms: {
+                            uFogColor: () => new Cesium.Color(
+                                ultraPostUniforms.uFogColor[0],
+                                ultraPostUniforms.uFogColor[1],
+                                ultraPostUniforms.uFogColor[2],
+                                1.0
+                            ),
+                            uFogDensity: () => ultraPostUniforms.uFogDensity,
+                            uSharpen: () => ultraPostUniforms.uSharpen,
+                            uVignette: () => ultraPostUniforms.uVignette,
+                            uFilmic: () => ultraPostUniforms.uFilmic,
+                        },
+                    }));
+                } catch (err) {
+                    console.warn('Ultra PostProcessStage unavailable:', err);
+                    ultraPostStage = null;
+                }
+                return ultraPostStage;
+            }
+
+            function applyGraphicsQuality() {
+                if (!window.ws3d || !ws3d.viewer || !ws3d.viewer.scene || typeof Cesium === 'undefined') return;
+                const viewer = ws3d.viewer;
+                const scene = viewer.scene;
+                const q = state.graphics || 'standard';
+                const isUltra = q === 'ultra';
+                const isHigh = q === 'high';
+                const isEnhanced = isUltra || isHigh;
+                const dprNow = window.devicePixelRatio || 1;
+
+                // 1. HiDPI Resolution Scale
+                try {
+                    viewer.resolutionScale = isUltra ? Math.min(dprNow, 2.0) : (isHigh ? Math.min(dprNow, 1.5) : 1.0);
+                } catch (_) {}
+
+                // 2. Anti-Aliasing (MSAA + FXAA)
+                try {
+                    if ('msaaSamples' in scene) scene.msaaSamples = isUltra ? 4 : (isHigh ? 2 : 1);
+                } catch (_) {}
+                try {
+                    if (scene.postProcessStages && scene.postProcessStages.fxaa) {
+                        scene.postProcessStages.fxaa.enabled = isEnhanced;
+                    }
+                } catch (_) {}
+
+                // 3. Globe LOD & Dynamic Sunlight Atmosphere
+                try {
+                    if (scene.globe) {
+                        scene.globe.maximumScreenSpaceError = isUltra ? 1.0 : (isHigh ? 1.5 : 2.5);
+                        scene.globe.tileCacheSize = isUltra ? 6000 : (isHigh ? 4500 : (isMobileDevice ? 1600 : 4000));
+                        scene.globe.enableLighting = isEnhanced;
+                        if ('dynamicAtmosphereLighting' in scene.globe) {
+                            scene.globe.dynamicAtmosphereLighting = isEnhanced;
+                        }
+                        if ('dynamicAtmosphereLightingFromSun' in scene.globe) {
+                            scene.globe.dynamicAtmosphereLightingFromSun = isUltra;
+                        }
+                    }
+                } catch (_) {}
+
+                // 4. Real-time Sun Soft Shadows (4K on Ultra, 2K on High)
+                try {
+                    viewer.shadows = isEnhanced;
+                    if ('terrainShadows' in viewer && Cesium.ShadowMode) {
+                        viewer.terrainShadows = isEnhanced ? Cesium.ShadowMode.RECEIVE_ONLY : Cesium.ShadowMode.DISABLED;
+                    }
+                    if (viewer.shadowMap) {
+                        viewer.shadowMap.enabled = isEnhanced;
+                        viewer.shadowMap.softShadows = isEnhanced;
+                        viewer.shadowMap.size = isUltra ? 4096 : 2048;
+                        viewer.shadowMap.darkness = 0.44;
+                    }
+                } catch (_) {}
+
+                // 5. SSAO (Ambient Occlusion)
+                try {
+                    const ao = scene.postProcessStages && scene.postProcessStages.ambientOcclusion;
+                    if (ao) {
+                        ao.enabled = isUltra;
+                        if (isUltra && ao.uniforms) {
+                            ao.uniforms.intensity = 2.0;
+                            ao.uniforms.bias = 0.1;
+                            ao.uniforms.lengthCap = 0.26;
+                            ao.uniforms.stepSize = 1.8;
+                            ao.uniforms.blurStepSize = 0.86;
+                        }
+                    }
+                } catch (_) {}
+
+                // 6. HDR & Subtle Cinematic Bloom
+                try {
+                    scene.hdr = isUltra;
+                    const bloom = scene.postProcessStages && scene.postProcessStages.bloom;
+                    if (bloom) {
+                        bloom.enabled = isUltra;
+                        if (isUltra && bloom.uniforms) {
+                            bloom.uniforms.glowOnly = false;
+                            bloom.uniforms.contrast = 124;
+                            bloom.uniforms.brightness = -0.26;
+                            bloom.uniforms.delta = 1.0;
+                            bloom.uniforms.sigma = 2.2;
+                            bloom.uniforms.stepSize = 1.0;
+                        }
+                    }
+                } catch (_) {}
+
+                // 7. Depth-based Aerial Perspective + CAS Sharpening + ACES Filmic Post-Process
+                try {
+                    const stage = isEnhanced ? ensureUltraPostStage(scene) : ultraPostStage;
+                    if (stage) {
+                        stage.enabled = isEnhanced;
+                        ultraPostUniforms.uSharpen = isUltra ? 0.36 : 0.22;
+                        ultraPostUniforms.uVignette = isUltra ? 0.16 : 0.08;
+                        ultraPostUniforms.uFilmic = isUltra ? 0.38 : 0.20;
+                    }
+                } catch (_) {}
+
+                // 8. Re-tune 3D building tileset LOD
+                if (typeof tuneBuildingRetention === 'function') tuneBuildingRetention();
+            }
 
             function applyVisualAtmosphere(force = false) {
                 const now = performance.now();
@@ -2952,6 +3171,22 @@
                             const b = Math.min(255, Math.round(base.bg[2] * wx.brightMul)) / 255;
                             scene.backgroundColor = new Cesium.Color(r, g, b, 1.0);
                         }
+
+                        // Sync depth-based aerial perspective fog uniforms for High/Ultra PC post-process
+                        let fr = (base.bg[0] * 0.72 + base.mid[0] * 0.28) / 255;
+                        let fg = (base.bg[1] * 0.72 + base.mid[1] * 0.28) / 255;
+                        let fb = (base.bg[2] * 0.72 + base.mid[2] * 0.28) / 255;
+                        if (isRainLike) {
+                            fr = lerp(fr, 0.34, 0.55); fg = lerp(fg, 0.40, 0.55); fb = lerp(fb, 0.47, 0.55);
+                        } else if (isMisty || isSnow) {
+                            fr = lerp(fr, 0.78, 0.55); fg = lerp(fg, 0.84, 0.55); fb = lerp(fb, 0.89, 0.55);
+                        }
+                        ultraPostUniforms.uFogColor = [
+                            Math.max(0.03, Math.min(0.95, fr * wx.brightMul)),
+                            Math.max(0.04, Math.min(0.95, fg * wx.brightMul)),
+                            Math.max(0.08, Math.min(0.98, fb * wx.brightMul)),
+                        ];
+                        ultraPostUniforms.uFogDensity = Math.min(0.0014, base.fog * wx.fogMul * 1.15);
                     } catch (_) {}
                 }
             }
@@ -3451,6 +3686,35 @@
                 if (!envMenuEl) return;
                 envMenuEl.innerHTML = '';
 
+                // Graphics quality section (PC Ultra / High / Standard)
+                const curGfx = GRAPHICS_PRESETS.find((g) => g.id === state.graphics) || GRAPHICS_PRESETS[0];
+                const gfxHead = document.createElement('div');
+                gfxHead.className = 'env-sec-title';
+                gfxHead.innerHTML = `<span>🖥️ 그래픽 품질</span><span style="color:#93c5fd;font-weight:600;">${curGfx.ko}</span>`;
+                envMenuEl.appendChild(gfxHead);
+
+                const gfxGrid = document.createElement('div');
+                gfxGrid.className = 'env-grid-3';
+                GRAPHICS_PRESETS.forEach((g) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'env-chip' + (state.graphics === g.id ? ' active' : '');
+                    b.textContent = `${g.icon} ${g.ko}`;
+                    b.onclick = () => {
+                        sfx.init();
+                        sfx.playClick();
+                        unlockAudio();
+                        setGraphics(g.id);
+                    };
+                    gfxGrid.appendChild(b);
+                });
+                envMenuEl.appendChild(gfxGrid);
+
+                const gfxDesc = document.createElement('div');
+                gfxDesc.style.cssText = 'font-size:10px;color:#94a3b8;margin-top:4px;line-height:1.35;';
+                gfxDesc.textContent = curGfx.desc;
+                envMenuEl.appendChild(gfxDesc);
+
                 // Time section
                 const timeHead = document.createElement('div');
                 timeHead.className = 'env-sec-title';
@@ -3541,6 +3805,19 @@
                 updateBgmLabelUi();
             }
 
+            function setGraphics(id) {
+                if (!GRAPHICS_PRESETS.some((g) => g.id === id)) return;
+                state.graphics = id;
+                savePrefs();
+                applyGraphicsQuality();
+                applyVisualAtmosphere(true);
+                const g = GRAPHICS_PRESETS.find((x) => x.id === id);
+                if (g && typeof showCamToast === 'function') {
+                    showCamToast(`${g.icon} 그래픽: ${g.ko}`);
+                }
+                if (envMenuEl && envMenuEl.style.display === 'block') renderMenu();
+            }
+
             function setLight(id) {
                 if (!TIME_PRESETS.some((p) => p.id === id)) return;
                 state.light = id;
@@ -3613,6 +3890,7 @@
             }
 
             function onViewerReady() {
+                applyGraphicsQuality();
                 applyVisualAtmosphere(true);
             }
 
@@ -3634,6 +3912,8 @@
 
             return {
                 toggleMenu,
+                setGraphics,
+                getGraphics: () => state.graphics,
                 setLight,
                 setWeather,
                 cycleLight,
@@ -4783,6 +5063,8 @@
 
                         const targetRoll = -steer * Math.min(1, Math.abs(car.speed) / 14) * 0.06;
                         car.roll += (targetRoll - car.roll) * Math.min(1, dt * 8);
+                        const targetPitch = (accelOn && car.speed >= 0) ? 0.022 : ((brakeOn || keys['Space']) && car.speed > 2.0 ? -0.030 : 0);
+                        car.pitch += (targetPitch - (car.pitch || 0)) * Math.min(1, dt * 7);
 
                         const dist = car.speed * dt;
                         car.lon += (Math.sin(car.heading) * dist) / M_PER_DEG_LON;
@@ -5055,7 +5337,9 @@
         function tuneBuildingRetention() {
             if (!window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
             const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
-            const memMB = isMobile ? 512 : 1536;
+            const gfxMode = (typeof envSystem !== 'undefined' && envSystem.getGraphics) ? envSystem.getGraphics() : (isMobile ? 'standard' : 'ultra');
+            const memMB = isMobile ? 512 : (gfxMode === 'ultra' ? 2048 : 1536);
+            const targetSse = gfxMode === 'ultra' ? 2 : (gfxMode === 'high' ? 6 : 16);
             const visitPrimitives = (col) => {
                 if (!col || typeof col.length !== 'number') return;
                 for (let i = 0; i < col.length; i++) {
@@ -5068,8 +5352,13 @@
                         p.cacheBytes = Math.max(p.cacheBytes, memMB * 1024 * 1024);
                     }
                     if (typeof p.maximumCacheOverflowBytes === 'number') {
-                        p.maximumCacheOverflowBytes = Math.max(p.maximumCacheOverflowBytes, (isMobile ? 256 : 512) * 1024 * 1024);
+                        p.maximumCacheOverflowBytes = Math.max(p.maximumCacheOverflowBytes, (isMobile ? 256 : 768) * 1024 * 1024);
                     }
+                    if (typeof p.maximumScreenSpaceError === 'number') {
+                        p.maximumScreenSpaceError = targetSse;
+                    }
+                    if ('skipLevelOfDetail' in p) p.skipLevelOfDetail = (gfxMode === 'standard');
+                    if ('dynamicScreenSpaceError' in p) p.dynamicScreenSpaceError = (gfxMode === 'standard');
                     if ('cullRequestsWhileMoving' in p) p.cullRequestsWhileMoving = false;
                     if ('preloadWhenHidden' in p) p.preloadWhenHidden = true;
                     if (typeof p.length === 'number' && typeof p.get === 'function') {
