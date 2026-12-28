@@ -144,7 +144,20 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (isVWorldCacheable(url)) {
-        event.respondWith(cacheFirst(req, url, TILE_CACHE, true));
+        event.respondWith((async () => {
+            // Hallasan uses live imagery only. Keep the race cache behavior for other pages.
+            if (url.hostname === 'api.vworld.kr' && url.pathname.startsWith('/req/wmts/')) {
+                const client = event.clientId ? await self.clients.get(event.clientId) : null;
+                if (client) {
+                    const page = new URL(client.url);
+                    if (page.origin === self.location.origin &&
+                        (page.pathname === '/hallasan' || page.pathname.startsWith('/hallasan/'))) {
+                        return fetch(req, { cache: 'no-store' });
+                    }
+                }
+            }
+            return cacheFirst(req, url, TILE_CACHE, true);
+        })());
     }
 });
 
